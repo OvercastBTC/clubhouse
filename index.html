@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C2340">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="The Clubhouse">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<title>The Clubhouse — Behind the Plate</title>
+<style>
+  :root{
+    --navy:#0C2340; --navy2:#102a4d; --line:#1b3a63; --blue:#2E5AA8;
+    --ink:#cfe0f5; --mut:#7f9bc4; --wood:#B0693D; --good:#5bd07a; --amber:#e0a93b;
+    --navbar:62px;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; background:var(--navy); overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+
+  #stage{ position:absolute; left:0; right:0; top:0;
+    bottom:calc(var(--navbar) + env(safe-area-inset-bottom)); }
+  .pane{ position:absolute; inset:0; display:none; }
+  .pane.on{ display:block; }
+  iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--navy); display:block; }
+  iframe[hidden]{ display:none; }
+
+  /* ---- sub-toggle bar (Train: Study|Trainer|POV) ---- */
+  .subbar{ position:absolute; left:0; right:0; top:0; z-index:3;
+    display:flex; align-items:center; gap:7px; padding:0 10px; overflow-x:auto;
+    background:var(--navy); border-bottom:1px solid var(--line);
+    padding-top:env(safe-area-inset-top); height:calc(46px + env(safe-area-inset-top)); }
+  .subbar .seg{ appearance:none; white-space:nowrap; border:1px solid var(--line); background:var(--navy2);
+    color:var(--ink); font:700 12px system-ui; padding:7px 12px; border-radius:8px; }
+  .subbar .seg[aria-selected="true"]{ background:var(--blue); color:#fff; border-color:var(--blue); }
+  .subbar .cap{ color:var(--mut); font:700 11px system-ui; letter-spacing:.08em; margin-left:auto; padding-left:8px; }
+  .frames{ position:absolute; left:0; right:0; bottom:0; top:calc(46px + env(safe-area-inset-top)); }
+  .spin{ position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    color:var(--mut); font:600 13px system-ui; }
+
+  /* Fuel launch card */
+  .launchcard{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; padding:24px; text-align:center; }
+  .launchcard .lc-badge{ font-size:46px; line-height:1; }
+  .launchcard .lc-title{ font:800 26px system-ui; letter-spacing:.12em; color:#fff; }
+  .launchcard .lc-sub{ font:600 13px system-ui; color:var(--mut); max-width:280px; }
+  .launchcard .lc-btn{ margin-top:10px; appearance:none; border:1px solid var(--amber); border-radius:12px;
+    background:linear-gradient(135deg,#3a2a0e,#102a4d); color:#fff; font:800 15px system-ui; padding:13px 22px; cursor:pointer; }
+  .launchcard .lc-btn:active{ transform:scale(.98); }
+  .launchcard .lc-link{ font:600 12px system-ui; color:var(--mut); text-decoration:none; margin-top:2px; }
+
+  /* ---- Home dashboard ---- */
+  #home{ overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 0 18px;
+    padding-top:env(safe-area-inset-top); }
+  .hwrap{ max-width:620px; margin:0 auto; padding:16px; }
+  .brandrow{ display:flex; align-items:center; gap:12px; margin:6px 2px 16px; }
+  .brandrow img{ height:44px; width:44px; display:block; }
+  .wm{ line-height:1; }
+  .wm .t1{ font:800 19px system-ui; letter-spacing:.09em; color:#fff; }
+  .wm .t2{ font:600 12px system-ui; letter-spacing:.04em; color:var(--mut); margin-top:3px; }
+  .num{ margin-left:auto; text-align:center; background:var(--navy2); border:1px solid var(--line);
+    border-radius:12px; padding:7px 12px; }
+  .num .n{ font:800 22px system-ui; color:#fff; line-height:1; }
+  .num .l{ font:700 9px system-ui; letter-spacing:.12em; color:var(--mut); margin-top:3px; }
+
+  .card{ background:var(--navy2); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .lvlrow{ display:flex; align-items:baseline; gap:10px; }
+  .lvlrow .lv{ font:800 30px system-ui; color:#fff; line-height:1; }
+  .lvlrow .xp{ font:700 13px system-ui; color:var(--mut); margin-left:auto; }
+  .bar{ height:10px; border-radius:6px; background:#0a1a33; border:1px solid var(--line); overflow:hidden; margin-top:12px; }
+  .bar > span{ display:block; height:100%; background:linear-gradient(90deg,var(--blue),var(--good)); width:0; transition:width .5s; }
+  .next{ font:600 11px system-ui; color:var(--mut); margin-top:7px; }
+
+  .streakpill{ display:flex; align-items:center; gap:9px; background:var(--navy2);
+    border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:14px; }
+  .streakpill .fire{ font-size:22px; line-height:1; }
+  .streakpill .st{ font:800 15px system-ui; color:#fff; }
+  .streakpill .sub{ font:600 11px system-ui; color:var(--mut); margin-top:2px; }
+  .streakpill.hot{ border-color:#b5611f; background:linear-gradient(135deg,#2a1c0e,#102a4d); }
+
+  .chips{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .chip{ background:var(--navy2); border:1px solid var(--line); border-radius:14px; padding:13px 14px; }
+  .chip .n{ font:800 22px system-ui; color:#fff; line-height:1; }
+  .chip .l{ font:600 11px system-ui; color:var(--mut); margin-top:5px; }
+
+  .sec{ font:700 11px system-ui; letter-spacing:.12em; color:var(--mut); margin:4px 2px 10px; }
+  .acts{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .act{ appearance:none; text-align:left; border:1px solid var(--line); border-radius:14px; padding:14px;
+    background:var(--navy2); color:var(--ink); cursor:pointer; }
+  .act:active{ transform:scale(.98); }
+  .act .ic{ font-size:20px; }
+  .act .big{ font:800 15px system-ui; color:#fff; margin-top:8px; }
+  .act .sm{ font:600 11px system-ui; color:var(--mut); margin-top:3px; }
+  .act.wide{ grid-column:1 / -1; }
+  .act.reps{ background:linear-gradient(135deg,#123b2a,#0e2d44); border-color:#1c5d43; }
+  .act.fuel{ background:linear-gradient(135deg,#3a2a0e,#102a4d); border-color:#6b5120; }
+  .foot{ text-align:center; color:#577099; font:600 10px system-ui; letter-spacing:.06em; margin-top:10px; }
+
+  /* ---- bottom nav ---- */
+  #nav{ position:absolute; left:0; right:0; bottom:0; height:calc(var(--navbar) + env(safe-area-inset-bottom));
+    padding-bottom:env(safe-area-inset-bottom);
+    display:flex; background:#0a1c35; border-top:1px solid var(--line); z-index:5; }
+  #nav button{ flex:1; appearance:none; border:0; background:transparent; color:var(--mut);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    font:700 10px system-ui; letter-spacing:.06em; cursor:pointer; }
+  #nav button .ic{ font-size:21px; line-height:1; }
+  #nav button[aria-selected="true"]{ color:#fff; }
+  #nav button[aria-selected="true"] .ic{ filter:drop-shadow(0 0 7px rgba(91,208,122,.6)); }
+</style>
+</head>
+<body>
+  <div id="stage">
+
+    <!-- HOME -->
+    <section id="home" class="pane on">
+      <div class="hwrap">
+        <div class="brandrow">
+          <img alt="TCH" src="data:image/png;base64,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">
+          <div class="wm"><div class="t1">THE&nbsp;CLUBHOUSE</div><div class="t2">Behind the Plate · trainer</div></div>
+          <div class="num"><div class="n">#98</div><div class="l">CATCHER</div></div>
+        </div>
+
+        <div class="card">
+          <div class="lvlrow"><div class="lv" id="hLv">LVL 1</div><div class="xp" id="hXp">0 XP</div></div>
+          <div class="bar"><span id="hBar"></span></div>
+          <div class="next" id="hNext">—</div>
+        </div>
+
+        <div class="streakpill" id="streak">
+          <span class="fire">🔥</span>
+          <div><div class="st" id="stStreak">Start your streak</div><div class="sub" id="stStreakSub">Study today to begin</div></div>
+        </div>
+
+        <div class="chips" style="margin-bottom:16px">
+          <div class="chip"><div class="n" id="hQuiz">—</div><div class="l">best quiz</div></div>
+          <div class="chip"><div class="n" id="hCards">0</div><div class="l">cards mastered</div></div>
+          <div class="chip"><div class="n" id="hLess">0</div><div class="l">lessons read</div></div>
+          <div class="chip"><div class="n" id="hReps">0</div><div class="l">scenarios right</div></div>
+        </div>
+
+        <div class="sec">STUDY &amp; SELF-TEST</div>
+        <div class="acts" style="margin-bottom:16px">
+          <button class="act" onclick="go('train','study')"><div class="ic">📖</div><div class="big">Learn</div><div class="sm">Position curricula</div></button>
+          <button class="act" onclick="go('train','study')"><div class="ic">🃏</div><div class="big">Flashcards</div><div class="sm">Spaced review</div></button>
+          <button class="act" onclick="go('train','study')"><div class="ic">🧩</div><div class="big">Scenarios</div><div class="sm">Read the play</div></button>
+          <button class="act" onclick="go('train','study')"><div class="ic">✅</div><div class="big">Quiz</div><div class="sm">Test yourself</div></button>
+        </div>
+
+        <div class="sec">AT-BAT REPS</div>
+        <div class="acts" style="margin-bottom:16px">
+          <button class="act reps" onclick="go('train','2d')"><div class="ic">⚾</div><div class="big">Trainer</div><div class="sm">Read the play (2D)</div></button>
+          <button class="act reps" onclick="go('train','3d')"><div class="ic">🥎</div><div class="big">Catcher POV</div><div class="sm">Behind the plate (3D)</div></button>
+        </div>
+
+        <div class="sec">FUEL — ARM-CARE &amp; RECOVERY</div>
+        <div class="acts">
+          <button class="act fuel wide" onclick="go('fuel')"><div class="ic">🔋</div><div class="big">Battery</div><div class="sm">Arm-care · body-care · fuel-stacking · film study</div></button>
+        </div>
+
+        <div class="foot">THE CLUBHOUSE · TMAC · EST. 1989</div>
+      </div>
+    </section>
+
+    <!-- TRAIN (study + at-bat engine) -->
+    <section id="trainP" class="pane">
+      <div class="subbar">
+        <button class="seg" id="tStudy" aria-selected="true" onclick="train('study')">📖 Study</button>
+        <button class="seg" id="t2d" aria-selected="false" onclick="train('2d')">⚾ Trainer</button>
+        <button class="seg" id="t3d" aria-selected="false" onclick="train('3d')">🥎 Catcher&nbsp;POV</button>
+        <span class="cap">TRAIN</span>
+      </div>
+      <div class="frames">
+        <iframe id="fStudy" title="Study &amp; self-test" allow="gamepad *;" hidden></iframe>
+        <iframe id="f2d" title="At-bat Trainer (2D)" allow="gamepad *;" hidden></iframe>
+        <iframe id="f3d" title="Catcher POV (3D)" allow="gamepad *;" hidden></iframe>
+        <div class="spin" id="spinT">Loading…</div>
+      </div>
+    </section>
+
+    <!-- FUEL (the Battery app: arm-care / body-care / fuel-stacking) -->
+    <section id="fuelP" class="pane">
+      <div class="subbar">
+        <span class="cap" style="margin-left:0">🔋 BATTERY</span>
+        <a class="seg" id="fuelOpen" href="https://battery-sigma-one.vercel.app" target="_blank" rel="noopener" style="margin-left:auto;text-decoration:none">Open in browser ↗</a>
+      </div>
+      <div class="frames">
+        <div id="fuelLaunch" class="launchcard">
+          <div class="lc-badge">🔋</div>
+          <div class="lc-title">BATTERY</div>
+          <div class="lc-sub">Arm-care · body-care · fuel-stacking · film study</div>
+          <button class="lc-btn" onclick="embedFuel()">Open Battery here ▶</button>
+          <a class="lc-link" href="https://battery-sigma-one.vercel.app" target="_blank" rel="noopener">…or open it in your browser ↗</a>
+        </div>
+        <iframe id="fFuel" title="Battery — arm-care, body-care, fuel" hidden></iframe>
+        <div class="spin" id="spinF">Loading Battery…</div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav id="nav">
+    <button id="nHome" aria-selected="true" onclick="go('home')"><span class="ic">🏠</span>Home</button>
+    <button id="nTrain" aria-selected="false" onclick="go('train')"><span class="ic">🧠</span>Train</button>
+    <button id="nFuel" aria-selected="false" onclick="go('fuel')"><span class="ic">🔋</span>Fuel</button>
+  </nav>
+
+<script>
+  var KEY="btp_v1";
+  var FUEL_URL="https://battery-sigma-one.vercel.app";   // the existing Battery app (arm-care/fuel)
+  var panes={home:document.getElementById('home'),train:document.getElementById('trainP'),fuel:document.getElementById('fuelP')};
+  var nav={home:document.getElementById('nHome'),train:document.getElementById('nTrain'),fuel:document.getElementById('nFuel')};
+  var fStudy=document.getElementById('fStudy'), f2d=document.getElementById('f2d'), f3d=document.getElementById('f3d');
+  var tStudy=document.getElementById('tStudy'), t2d=document.getElementById('t2d'), t3d=document.getElementById('t3d'), spinT=document.getElementById('spinT');
+  var fFuel=document.getElementById('fFuel'), spinF=document.getElementById('spinF');
+  var cur='home', curTrain=null, loaded={study:false,'2d':false,'3d':false,fuel:false};
+
+  function go(tab, sub){
+    cur=tab;
+    for(var k in panes){ panes[k].classList.toggle('on', k===tab); }
+    for(var k in nav){ nav[k].setAttribute('aria-selected', k===tab); }
+    if(tab==='home'){ refreshHome(); }
+    if(tab==='train'){ train(sub || curTrain || 'study'); }
+    /* fuel: the launch card is shown by default; embedFuel() loads the iframe on tap */
+  }
+
+  function train(which){
+    curTrain=which;
+    tStudy.setAttribute('aria-selected', which==='study');
+    t2d.setAttribute('aria-selected', which==='2d');
+    t3d.setAttribute('aria-selected', which==='3d');
+    if(which==='study' && !loaded.study){ loaded.study=true; fStudy.src='./train.html'; }
+    if(which==='2d' && !loaded['2d']){ loaded['2d']=true; f2d.src='./reps2d.html'; }
+    if(which==='3d' && !loaded['3d']){ loaded['3d']=true; spinT.style.display='flex'; f3d.onload=function(){ spinT.style.display='none'; }; f3d.src='./reps3d.html'; }
+    fStudy.hidden = which!=='study'; f2d.hidden = which!=='2d'; f3d.hidden = which!=='3d';
+    spinT.style.display = (which==='3d' && !f3d.contentWindow) ? 'flex' : (which==='3d'? spinT.style.display : 'none');
+  }
+
+  function embedFuel(){
+    document.getElementById('fuelLaunch').style.display='none';
+    if(!loaded.fuel){ loaded.fuel=true; spinF.style.display='flex';
+      fFuel.onload=function(){ spinF.style.display='none'; }; fFuel.src=FUEL_URL; }
+    fFuel.hidden=false;
+  }
+
+  /* ---- Home dashboard (reads the SHARED btp_v1 store) ---- */
+  function load(){ try{ var r=localStorage.getItem(KEY); return r?JSON.parse(r):{}; }catch(e){ return {}; } }
+
+  /* daily study streak — kept in its OWN key so it never touches the shared btp_v1 schema */
+  var SKEY="clubhouse_v1";
+  function dayStr(d){ return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+  function tickStreak(){
+    var o; try{ o=JSON.parse(localStorage.getItem(SKEY)||'{}'); }catch(e){ o={}; }
+    var today=dayStr(new Date());
+    var y=new Date(); y.setDate(y.getDate()-1); var yest=dayStr(y);
+    if(o.last===today){ /* already counted today */ }
+    else if(o.last===yest){ o.streak=(o.streak||0)+1; o.last=today; }
+    else { o.streak=1; o.last=today; }
+    try{ localStorage.setItem(SKEY, JSON.stringify(o)); }catch(e){}
+    return o;
+  }
+  function renderStreak(){
+    var o=tickStreak(), n=o.streak||1, el=document.getElementById('streak');
+    document.getElementById('stStreak').textContent=n+' day streak';
+    document.getElementById('stStreakSub').textContent=n>=2 ? "Don't break the chain — study today" : "Nice — come back tomorrow to build it";
+    el.classList.toggle('hot', n>=3);
+  }
+
+  function refreshHome(){
+    renderStreak();
+    var S=load();
+    var xp=S.xp||0, lv=Math.floor(xp/100)+1, into=xp%100;
+    document.getElementById('hLv').textContent='LVL '+lv;
+    document.getElementById('hXp').textContent=xp+' XP';
+    document.getElementById('hBar').style.width=into+'%';
+    document.getElementById('hNext').textContent=(100-into)+' XP to level '+(lv+1);
+    document.getElementById('hQuiz').textContent=(S.quizBest!=null)?S.quizBest+'%':'—';
+    var box=S.box||{}, mastered=0; for(var i in box){ if((box[i]||0)>=4) mastered++; }
+    document.getElementById('hCards').textContent=mastered;
+    var read=S.read||{}, rn=0; for(var k in read){ if(read[k]) rn++; }
+    document.getElementById('hLess').textContent=rn;
+    document.getElementById('hReps').textContent=S.trainRight||0;
+  }
+  window.addEventListener('storage', function(e){ if(e.key===KEY && cur==='home') refreshHome(); });
+  window.addEventListener('focus', function(){ if(cur==='home') refreshHome(); });
+  refreshHome();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+  }
+</script>
+</body>
+</html>

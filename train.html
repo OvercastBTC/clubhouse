@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Behind the Plate</title>
+<meta name="claude:search" content="A retro R.B.I.-Baseball-style trainer for catcher strategy, modeled on Baseball IQ. Read dynamic lessons on framing, blocking, throwing and game-calling, drill spaced-repetition flashcards, run situational Training scenarios with A-D answers on a pixel diamond, build custom situations (set inning, outs, and runners on 1st/2nd/3rd) that play out, view a catcher's-eye POV with game NPCs, and take mixed quizzes. A personal study app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* Behind the Plate — committed 8-bit night-stadium world, modeled on Baseball IQ.
+   Layout: fixed HUD + tab bar; scrolling panels; two canvases (top-down diamond + catcher POV). */
+:root{
+  --field:#2f7d3a; --field2:#2a7134; --dirt:#b5793e; --dirt2:#8a5a2b;
+  --line:#f4f1e6; --ink:#0a0d07; --panel:#10160d; --panel2:#1b2416; --panel3:#0b1109;
+  --amber:#ffb01f; --amber2:#ffd23f; --cyan:#35c3ff; --red:#ff5a4d;
+  --good:#58e06a; --bad:#ff5a4d; --muted:#8fa07f; --sky:#0a0f1d; --fielder:#35a7ff;
+  color-scheme: dark; --px:'Press Start 2P',monospace; --rd:'VT323',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--line);font-family:var(--rd);font-size:22px;line-height:1.25;
+  -webkit-font-smoothing:none;display:flex;flex-direction:column;
+  background-image:linear-gradient(180deg,#0a0f1d,#0c1526 55%,#081509);}
+canvas,img{image-rendering:pixelated}
+h1,h2,h3,.px{font-family:var(--px);line-height:1.5;letter-spacing:.5px}
+button{font-family:var(--px);cursor:pointer}
+::selection{background:var(--amber2);color:var(--ink)}
+
+header{background:linear-gradient(180deg,#0f170c,#0a1109);border-bottom:4px solid var(--ink);
+  padding:calc(10px + env(safe-area-inset-top,0)) 14px 10px}
+.brandrow{display:flex;align-items:center;gap:12px;max-width:900px;margin:0 auto}
+.logo{font-family:var(--px);font-size:15px;color:var(--amber2);text-shadow:2px 2px 0 var(--ink);white-space:nowrap}
+.logo b{color:var(--line)}
+.scorebug{font-family:var(--px);font-size:10px;color:var(--good);border:2px solid #2c3a24;background:#0a0f08;border-radius:3px;padding:6px 8px;margin-left:auto}
+nav{display:flex;gap:6px;max-width:900px;margin:10px auto 0;flex-wrap:wrap}
+.tab{flex:1 1 auto;min-width:80px;font-size:10px;color:var(--line);background:var(--panel2);
+  border:3px solid var(--ink);border-bottom-width:5px;border-radius:4px;padding:10px 6px;text-align:center;transition:transform .05s}
+.tab[aria-selected="true"]{background:var(--amber2);color:var(--ink);border-color:#6b5300}
+.tab:active{transform:translateY(2px);border-bottom-width:3px}
+
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wrap{max-width:900px;margin:0 auto;padding:16px 16px 56px}
+.view{display:none}.view.active{display:block}
+
+.panel{background:var(--panel);border:3px solid var(--ink);border-radius:6px;padding:14px 16px;margin:0 0 14px;box-shadow:0 4px 0 var(--ink)}
+.panel h2{font-size:13px;color:var(--amber2);margin:0 0 10px}
+.panel h3{font-size:11px;color:var(--line);margin:16px 0 6px}
+.lead{color:var(--muted);font-size:21px;margin:0 0 6px}
+ul.kp{list-style:none;padding:0;margin:8px 0 0}
+ul.kp li{padding:7px 0 7px 26px;position:relative;border-bottom:1px dashed #253019}
+ul.kp li:before{content:"\25C6";position:absolute;left:4px;color:var(--red);font-size:16px;top:8px}
+ul.kp li:last-child{border-bottom:0}
+
+.lessonbtn{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel2);
+  border:3px solid var(--ink);border-bottom-width:5px;border-radius:6px;padding:12px;margin:0 0 10px;color:var(--line)}
+.lessonbtn:active{transform:translateY(2px);border-bottom-width:3px}
+.lessonbtn .num{font-family:var(--px);font-size:14px;color:var(--amber2);min-width:28px}
+.lessonbtn .ttl{font-family:var(--px);font-size:11px;line-height:1.5}
+.lessonbtn .sub{display:block;font-family:var(--rd);font-size:19px;color:var(--muted);margin-top:4px}
+.lessonbtn .chk{margin-left:auto;color:var(--good);font-size:22px;min-width:22px;text-align:right}
+.backbtn{font-size:10px;background:var(--panel2);color:var(--line);border:3px solid var(--ink);border-radius:4px;padding:9px 12px;margin:0 0 14px}
+
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btn{font-size:11px;color:var(--ink);background:var(--amber2);border:3px solid var(--ink);border-bottom-width:6px;border-radius:5px;padding:12px 16px}
+.btn.sec{background:var(--panel2);color:var(--line)}
+.btn.ghost{background:transparent;color:var(--muted);border-color:#2c3a24}
+.btn:active{transform:translateY(3px);border-bottom-width:3px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+
+/* flashcards */
+.fc-stage{perspective:1000px;margin:6px 0 2px}
+.fc{position:relative;min-height:230px;border-radius:8px;transition:transform .35s;transform-style:preserve-3d;cursor:pointer}
+.fc.flipped{transform:rotateY(180deg)}
+.fc-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:8px;border:3px solid var(--ink);
+  box-shadow:0 5px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center}
+.fc-front{background:var(--panel2)}.fc-back{background:#132a16;transform:rotateY(180deg)}
+.fc-cat{font-family:var(--px);font-size:9px;color:var(--amber2);position:absolute;top:12px;left:0;right:0;text-align:center}
+.fc-q{font-size:26px;color:var(--line)}.fc-a{font-size:24px;color:var(--good)}
+.fc-hint{font-size:17px;color:var(--muted);position:absolute;bottom:12px;left:0;right:0}
+.rate{display:flex;gap:8px;margin-top:12px}
+.rate .btn{flex:1;font-size:10px;padding:12px 4px}
+.rate .again{background:var(--red);color:#fff}.rate .good{background:var(--good);color:var(--ink)}.rate .easy{background:var(--cyan);color:var(--ink)}
+.deckbar{display:flex;justify-content:space-between;align-items:center;font-size:18px;color:var(--muted);margin-bottom:6px}
+
+/* plays / canvases */
+.modebar{display:flex;gap:6px;margin-bottom:12px}
+.modebar button{flex:1;font-size:10px;color:var(--line);background:var(--panel2);border:3px solid var(--ink);border-bottom-width:5px;border-radius:4px;padding:10px}
+.modebar button[aria-pressed="true"]{background:var(--cyan);color:var(--ink);border-color:#0a5a80}
+.canvas-tabs{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+.canvas-tabs button{font-size:9px;color:var(--muted);background:var(--panel3);border:2px solid #2c3a24;border-radius:4px;padding:7px 10px}
+.canvas-tabs button[aria-pressed="true"]{color:var(--ink);background:var(--amber2);border-color:#6b5300}
+.stage{display:flex;justify-content:center;margin:2px 0 12px}
+canvas.scene{width:min(100%,360px);height:auto;border:3px solid var(--ink);border-radius:6px;background:#081509;box-shadow:0 4px 0 var(--ink)}
+canvas.hidden{display:none}
+.scorebar{display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--panel3);border:2px solid #2c3a24;border-radius:5px;padding:9px 12px;margin-bottom:12px;font-size:17px;color:var(--muted)}
+.scorebar b{font-family:var(--px);font-size:10px;color:var(--amber2)}
+.scorebar .pbar{flex:1;height:12px;margin:0 10px;background:#0a0f08;border:2px solid var(--ink);border-radius:3px;overflow:hidden}
+.scorebar .pbar>span{display:block;height:100%;background:var(--amber)}
+.situation{font-size:22px;color:var(--line);margin:4px 0 6px;border-left:4px solid var(--amber2);padding-left:10px}
+.scen-title{font-family:var(--px);font-size:10px;color:var(--cyan);margin:0 0 8px}
+.prompt{font-family:var(--px);font-size:11px;color:var(--amber2);line-height:1.6;margin:0 0 12px}
+.choice{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;font-family:var(--rd);font-size:21px;
+  color:var(--line);background:var(--panel2);border:3px solid var(--ink);border-bottom-width:5px;border-radius:6px;padding:12px 14px;margin:0 0 9px;transition:transform .05s}
+.choice .ab{font-family:var(--px);font-size:12px;color:var(--amber2);min-width:20px}
+.choice:active{transform:translateY(2px);border-bottom-width:3px}
+.choice.correct{background:#15381c;border-color:var(--good);color:var(--good)}
+.choice.correct .ab{color:var(--good)}
+.choice.wrong{background:#3a1512;border-color:var(--bad);color:#ffb0a8}
+.choice.lock{pointer-events:none}
+.explain{font-size:21px;color:var(--muted);background:#0c130a;border:2px dashed #2c3a24;border-radius:6px;padding:12px;margin-top:6px}
+.explain b{color:var(--line)}
+.verdict{font-family:var(--px);font-size:12px;margin:8px 0}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--bad)}
+.levelrow,.setrow{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px}
+.levelrow button,.setrow button{font-size:10px;color:var(--line);background:var(--panel2);border:3px solid var(--ink);border-radius:4px;padding:9px 11px}
+.levelrow button[aria-pressed="true"],.setrow button[aria-pressed="true"]{background:var(--amber2);color:var(--ink)}
+.setlabel{font-size:18px;color:var(--muted);margin:10px 0 4px;font-family:var(--rd)}
+.basegrid{display:flex;gap:6px}
+.basegrid button{flex:1}
+
+/* quiz */
+.qmeta{display:flex;justify-content:space-between;font-size:18px;color:var(--muted);margin-bottom:8px}
+.qtype{font-family:var(--px);font-size:9px;color:var(--red)}
+.fill{width:100%;font-family:var(--rd);font-size:24px;color:var(--line);background:#0a0f08;border:3px solid var(--ink);border-radius:6px;padding:12px}
+.fill:focus{outline:3px solid var(--amber2);outline-offset:1px}
+.result-big{font-family:var(--px);font-size:20px;color:var(--amber2);text-align:center;margin:10px 0}
+.grade{font-family:var(--px);font-size:11px;text-align:center;margin-bottom:12px}
+.setup label{display:block;font-size:20px;color:var(--muted);margin:12px 0 6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{font-size:10px;color:var(--line);background:var(--panel2);border:3px solid var(--ink);border-radius:4px;padding:10px 12px}
+.seg button[aria-pressed="true"]{background:var(--amber2);color:var(--ink)}
+
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--panel2);border:3px solid var(--ink);border-radius:6px;padding:12px;text-align:center}
+.stat .n{font-family:var(--px);font-size:16px;color:var(--amber2)}.stat .l{font-size:17px;color:var(--muted);margin-top:6px}
+.bar{height:16px;background:#0a0f08;border:2px solid var(--ink);border-radius:3px;overflow:hidden;margin-top:6px}
+.bar>span{display:block;height:100%;background:var(--good)}
+.hintline{font-size:17px;color:var(--muted);text-align:center;margin-top:10px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+@media (max-width:420px){.logo{font-size:12px}.fc-q{font-size:23px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brandrow">
+    <div class="logo">BEHIND&nbsp;THE&nbsp;<b>PLATE</b></div>
+    <div class="scorebug" id="scorebug">LVL 1 · XP 0</div>
+  </div>
+  <nav id="tabs" role="tablist">
+    <button class="tab" role="tab" data-view="learn" aria-selected="true">LEARN</button>
+    <button class="tab" role="tab" data-view="cards" aria-selected="false">CARDS</button>
+    <button class="tab" role="tab" data-view="plays" aria-selected="false">PLAYS</button>
+    <button class="tab" role="tab" data-view="quiz" aria-selected="false">QUIZ</button>
+    <button class="tab" role="tab" data-view="progress" aria-selected="false">STATS</button>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap">
+    <!-- LEARN -->
+    <section id="learn" class="view active" role="tabpanel">
+      <div id="lessonList"></div>
+      <div id="lessonDetail" style="display:none"></div>
+    </section>
+
+    <!-- CARDS -->
+    <section id="cards" class="view" role="tabpanel">
+      <div class="panel">
+        <div class="deckbar"><span id="deckInfo">Deck ready</span><span id="deckCat"></span></div>
+        <div class="fc-stage">
+          <div class="fc" id="fcard" tabindex="0" aria-label="Flashcard, click to flip">
+            <div class="fc-face fc-front"><div class="fc-cat" id="fcCat"></div><div class="fc-q" id="fcQ"></div><div class="fc-hint">tap to reveal</div></div>
+            <div class="fc-face fc-back"><div class="fc-cat">answer</div><div class="fc-a" id="fcA"></div><div class="fc-hint">rate how you did</div></div>
+          </div>
+        </div>
+        <div class="rate" id="rateRow" style="display:none">
+          <button class="btn again" data-rate="again">AGAIN</button>
+          <button class="btn good" data-rate="good">GOOD</button>
+          <button class="btn easy" data-rate="easy">EASY</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn sec" id="cardFilter">All topics</button>
+          <button class="btn ghost" id="cardReset">Reset deck</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYS -->
+    <section id="plays" class="view" role="tabpanel">
+      <div class="modebar">
+        <button data-mode="train" aria-pressed="true">TRAINING</button>
+        <button data-mode="build" aria-pressed="false">SCENARIO BUILDER</button>
+      </div>
+
+      <!-- builder setup -->
+      <div class="panel" id="buildSetup" style="display:none">
+        <h2>Set the situation</h2>
+        <div class="setlabel">Inning</div>
+        <div class="setrow" id="setInning"></div>
+        <div class="setlabel">Outs</div>
+        <div class="setrow" id="setOuts">
+          <button data-outs="0" aria-pressed="true">0 out</button>
+          <button data-outs="1" aria-pressed="false">1 out</button>
+          <button data-outs="2" aria-pressed="false">2 out</button>
+        </div>
+        <div class="setlabel">Count</div>
+        <div class="setrow" id="setCount">
+          <button data-count="0-0" aria-pressed="true">0-0</button>
+          <button data-count="1-1" aria-pressed="false">1-1</button>
+          <button data-count="3-2" aria-pressed="false">3-2</button>
+          <button data-count="0-2" aria-pressed="false">0-2</button>
+        </div>
+        <div class="setlabel">Score</div>
+        <div class="setrow" id="setLead"></div>
+        <div class="setlabel">Runners on base</div>
+        <div class="basegrid" id="setBases">
+          <button class="btn sec" data-base="first" aria-pressed="false">1ST</button>
+          <button class="btn sec" data-base="second" aria-pressed="false">2ND</button>
+          <button class="btn sec" data-base="third" aria-pressed="false">3RD</button>
+        </div>
+        <div class="setlabel">The position you're playing</div>
+        <div class="setrow" id="setPos"></div>
+        <div class="btnrow"><button class="btn" id="deal">Deal the play &#9654;</button></div>
+        <div class="hintline">Pick a situation, then I'll throw a live catcher decision at you.</div>
+      </div>
+
+      <!-- training level select -->
+      <div class="levelrow" id="levelRow" style="margin-bottom:12px"></div>
+
+      <!-- shared play panel -->
+      <div class="panel" id="playPanel">
+        <div class="scorebar" id="scorebar">
+          <span>LVL <b id="sbLevel">—</b></span>
+          <span>SCORE <b id="sbScore">0</b></span>
+          <span class="pbar"><span id="sbBar" style="width:0%"></span></span>
+          <span id="sbProg">0/0</span>
+        </div>
+        <div class="canvas-tabs" id="canvasTabs">
+          <button data-c="top" aria-pressed="true">DIAMOND</button>
+          <button data-c="pov" aria-pressed="false">CATCHER POV</button>
+        </div>
+        <div class="stage">
+          <canvas id="topdown" class="scene" width="360" height="340" aria-label="Field diamond"></canvas>
+          <canvas id="pov" class="scene hidden" width="360" height="248" aria-label="Catcher point of view"></canvas>
+        </div>
+        <div class="scen-title" id="scTitle"></div>
+        <div class="situation" id="scSituation"></div>
+        <div class="prompt" id="scPrompt"></div>
+        <div id="scChoices"></div>
+        <div id="scFeedback"></div>
+        <div class="btnrow">
+          <button class="btn" id="scNext">Next &#9654;</button>
+          <button class="btn ghost" id="scReplay">Replay</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUIZ -->
+    <section id="quiz" class="view" role="tabpanel">
+      <div id="quizSetup" class="panel setup">
+        <h2>Build your quiz</h2>
+        <label>Format</label>
+        <div class="seg" id="segType">
+          <button data-type="mixed" aria-pressed="true">Mixed</button>
+          <button data-type="mc" aria-pressed="false">Multiple choice</button>
+          <button data-type="fill" aria-pressed="false">Fill blank</button>
+          <button data-type="open" aria-pressed="false">Open answer</button>
+        </div>
+        <label>Length</label>
+        <div class="seg" id="segLen">
+          <button data-len="5" aria-pressed="true">5</button>
+          <button data-len="10" aria-pressed="false">10</button>
+          <button data-len="15" aria-pressed="false">15</button>
+        </div>
+        <div class="btnrow"><button class="btn" id="quizStart">Play ball &#9654;</button></div>
+        <div class="hintline" id="quizBest"></div>
+      </div>
+      <div id="quizPlay" class="panel" style="display:none">
+        <div class="qmeta"><span id="qProgress"></span><span class="qtype" id="qTypeTag"></span></div>
+        <div class="prompt" id="qText"></div>
+        <div id="qBody"></div>
+        <div id="qFeedback"></div>
+        <div class="btnrow"><button class="btn" id="qNext" disabled>Next &#9654;</button></div>
+      </div>
+      <div id="quizDone" class="panel" style="display:none">
+        <div class="result-big" id="qScore"></div>
+        <div class="grade" id="qGrade"></div>
+        <div id="qReview"></div>
+        <div class="btnrow"><button class="btn" id="quizAgain">New quiz</button></div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section id="progress" class="view" role="tabpanel">
+      <div class="panel">
+        <h2>Your reps</h2>
+        <div class="statgrid">
+          <div class="stat"><div class="n" id="stLessons">0/0</div><div class="l">lessons read</div></div>
+          <div class="stat"><div class="n" id="stCards">0</div><div class="l">cards mastered</div></div>
+          <div class="stat"><div class="n" id="stQuiz">—</div><div class="l">best quiz</div></div>
+        </div>
+        <h3>Lesson completion</h3><div class="bar"><span id="barLessons" style="width:0%"></span></div>
+        <h3>Deck mastery</h3><div class="bar"><span id="barCards" style="width:0%"></span></div>
+        <h3>Training record</h3><div class="stat" style="margin-top:6px"><div class="n" id="stTrain">0 right</div><div class="l">situational plays called correctly</div></div>
+        <div class="btnrow"><button class="btn ghost" id="wipe">Erase all progress</button></div>
+        <div class="hintline">Stored only in this browser — private to you.</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* ===================== LESSON / CARD DATA ===================== */
+const LESSONS=[
+ {id:"framing",n:1,title:"Receiving & Framing",sub:"Steal strikes with a quiet glove",
+  body:[{h:"Why it matters",p:"A good receiver turns borderline pitches into strikes — dozens of extra called strikes a season, the most valuable catching skill by the numbers."},
+   {h:"Setup",p:"Low and relaxed, weight on the balls of the feet. Nobody on, under two strikes: drop to one knee to work the bottom of the zone. Give a still, centered target."},
+   {h:"Receive toward the zone",p:"Beat the ball to the spot and catch it moving IN toward the middle, never away. 'Stick' borderline pitches — catch and hold briefly so the ump sees the glove in the zone. Soft hands, no yanking."},
+   {h:"Work the edges",p:"Bottom of the zone: turn the glove thumb-down and catch from underneath. Corners: angle the glove so the ball stays over the plate."}],
+  kp:["Beat the ball to the spot, receive inward","Stick & hold borderline pitches","Thumb-down steals the low strike","Still target, soft hands, no yanking"]},
+ {id:"blocking",n:2,title:"Blocking",sub:"Keep the ball in front, every time",
+  body:[{h:"Default posture",p:"With runners on or two strikes, anticipate the dirt ball. Think block first, catch second."},
+   {h:"Technique",p:"Drop the knees, chest over the ball, chin tucked, shoulders rounded forward to deaden the carom. Glove fills the hole between the legs. Angle your body to send the ball back toward the plate."},
+   {h:"Ball to your side",p:"Don't stab with the glove — slide/drop so your chest squares to the ball. A blocked ball that stays close keeps the runner anchored."},
+   {h:"Mindset",p:"Not about catching it clean — about keeping it from getting past you."}],
+  kp:["Chest over ball, chin tucked, shoulders forward","Glove fills the five-hole","Angle body to deaden ball toward plate","Block first — don't stab"]},
+ {id:"throwing",n:3,title:"Throwing & Pop Time",sub:"Shut down the running game",
+  body:[{h:"Pop time",p:"Glove pop to the fielder's glove at second. Elite ~1.9s, very good ~2.0s, solid HS ~2.0–2.2s. Exchange and footwork beat raw arm."},
+   {h:"Footwork",p:"Jab/replace or rock-and-fire. Keep the transfer tight to the chest, four-seam grip, get it out fast."},
+   {h:"Throw on a line",p:"Aim low to the fielder's glove-side of the bag so the tag comes down. Footwork toward the target, don't drift."},
+   {h:"Back-picks",p:"Big lead? A snap throw behind the runner keeps him honest. Set it up pre-pitch."}],
+  kp:["Pop time ~1.9–2.0s to second","Quick transfer, four-seam grip","Throw low to the glove-side of the bag","Back-pick aggressive leads"]},
+ {id:"calling",n:4,title:"Game Calling",sub:"Sequence pitches, set up hitters",
+  body:[{h:"Know the inputs",p:"Call off your pitcher's best stuff today, the hitter's weakness, the count, the situation, and what you've already shown."},
+   {h:"Sequencing",p:"Change eye level and speeds. Establish a pitch, then use it to set up another. Lean on strengths over getting cute."},
+   {h:"Counts",p:"Ahead (0-2,1-2): expand, chase, waste nothing down the middle. Behind (2-0,3-1): go to the pitch he can throw for a strike."},
+   {h:"Read the swing",p:"Late on the heater? Keep pumping it. Out front on the off-speed? Stay soft."}],
+  kp:["Pitch to your pitcher's strengths first","Change eye level & speeds","Expand ahead, zone-up behind","Let the swing rewrite the plan"]},
+ {id:"signs",n:5,title:"Signs & Communication",sub:"Call it in, keep it secret",
+  body:[{h:"Basic signs",p:"One fastball, two curve, three slider, four change, wiggle for location — simple with bases empty."},
+   {h:"Runner on second",p:"He can see your fingers and relay location. Switch to an indicator/sequence system; change it the moment it's cracked."},
+   {h:"PitchCom era",p:"Electronic signaling means less to steal — but you still own the decision."},
+   {h:"Mound visits",p:"Reset a rattled pitcher, change the sequence, buy a reliever time. Keep it short; know the visit limit."}],
+  kp:["Empty bases: simple one-finger system","Runner on 2B: indicator sequence","Change signs the moment they're cracked","Visits reset the pitcher & plan"]},
+ {id:"fielding",n:6,title:"Fielding the Position",sub:"Pop-ups, bunts, plays at the plate",
+  body:[{h:"Pop-ups",p:"A ball popped behind the plate drifts BACK toward the infield. Turn your back to the infield, rip the mask and toss it clear, settle under it, two hands."},
+   {h:"Bunts",p:"Field it, plant, throw. You see the whole play — call the base LOUD. Take the sure out; never force a bad throw."},
+   {h:"Plays at the plate",p:"Catch first, then tag. You can't block the plate without the ball — give a lane, set up in front, sweep the tag."},
+   {h:"Back up first",p:"Routine grounder, nobody forcing you home? Sprint up the line in foul ground to back up the throw."}],
+  kp:["Pop-ups drift to the infield — turn your back","Clear the mask from your path","Call the base on bunts, take the sure out","Give a lane; catch, then tag"]},
+ {id:"situational",n:7,title:"Situational Defense",sub:"Quarterback the whole field",
+  body:[{h:"Pre-pitch",p:"Reset outs, count, runners, score, batter. Remind fielders of the out count and the play."},
+   {h:"Cutoffs & relays",p:"You direct traffic at the plate: 'cut', 'cut & relay', or 'let it go'. You see the runner and the throw."},
+   {h:"Run-downs",p:"Push the runner back toward the base he came from, throw early, minimize throws."},
+   {h:"Communicate",p:"Loud, early, specific. You and the pitcher face the whole field — use it."}],
+  kp:["Reset outs/count/runners every pitch","Voice the cutoff: cut, relay, or let go","Run-downs: push back, throw early","Direct the defense"]},
+ {id:"leadership",n:8,title:"Leadership & Tempo",sub:"Own the game behind the plate",
+  body:[{h:"Control tempo",p:"Set the rhythm. Slow a rattled pitcher, speed up when he's rolling. A quick confident target keeps everyone sharp."},
+   {h:"Manage the pitcher",p:"Know who needs a kick and who needs a calm hand."},
+   {h:"Coach on the field",p:"You see every pitch, every hitter, the whole defense. Position fielders and keep heads in the next play."},
+   {h:"Short memory",p:"Passed ball, bad call, error — flush it. The next pitch is the only one that matters."}],
+  kp:["You control the tempo","Read what each pitcher needs","Position & remind the defense","Short memory — win the next pitch"]},
+];
+/* v7: multi-position Learn tracks (Position-Curriculum lane); source: content/curriculum-v2.js */
+const CURRICULUM_V2 ={
+  tracks: {
+
+    /* ===================== C — CATCHER (§1) ===================== */
+    /* The established 8-unit catcher curriculum, kept intact so existing
+       S.read[id] progress and XP carry over unchanged. */
+    C: {
+      key: "C",
+      label: "Catcher",
+      positions: ["C"],
+      lessons: [
+        { id:"framing", n:1, title:"Receiving & Framing", sub:"Steal strikes with a quiet glove",
+          body:[
+            {h:"Why it matters",p:"A good receiver turns borderline pitches into strikes — dozens of extra called strikes a season, the most valuable catching skill by the numbers."},
+            {h:"Setup",p:"Low and relaxed, weight on the balls of the feet. Nobody on, under two strikes: drop to one knee to work the bottom of the zone. Give a still, centered target."},
+            {h:"Receive toward the zone",p:"Beat the ball to the spot and catch it moving IN toward the middle, never away. 'Stick' borderline pitches — catch and hold briefly so the ump sees the glove in the zone. Soft hands, no yanking."},
+            {h:"Work the edges",p:"Bottom of the zone: turn the glove thumb-down and catch from underneath. Corners: angle the glove so the ball stays over the plate."}],
+          kp:["Beat the ball to the spot, receive inward","Stick & hold borderline pitches","Thumb-down steals the low strike","Still target, soft hands, no yanking"] },
+
+        { id:"blocking", n:2, title:"Blocking", sub:"Keep the ball in front, every time",
+          body:[
+            {h:"Default posture",p:"With runners on or two strikes, anticipate the dirt ball. Think block first, catch second."},
+            {h:"Technique",p:"Drop the knees, chest over the ball, chin tucked, shoulders rounded forward to deaden the carom. Glove fills the hole between the legs. Angle your body to send the ball back toward the plate."},
+            {h:"Ball to your side",p:"Don't stab with the glove — slide/drop so your chest squares to the ball. A blocked ball that stays close keeps the runner anchored."},
+            {h:"Mindset",p:"Not about catching it clean — about keeping it from getting past you. With a runner on third, a block is the difference between holding a run and giving it up."}],
+          kp:["Chest over ball, chin tucked, shoulders forward","Glove fills the five-hole","Angle body to deaden ball toward plate","Block first — don't stab"] },
+
+        { id:"throwing", n:3, title:"Throwing & Pop Time", sub:"Shut down the running game",
+          body:[
+            {h:"Pop time",p:"Glove pop to the fielder's glove at second. Elite ~1.9s, very good ~2.0s, solid HS ~2.0–2.2s. Exchange and footwork beat raw arm."},
+            {h:"Footwork",p:"Jab/replace or rock-and-fire. Keep the transfer tight to the chest, four-seam grip, get it out fast — don't rush the feet at the cost of a clean exchange."},
+            {h:"Throw on a line",p:"Aim low to the fielder's glove-side of the bag so the tag comes down. Footwork toward the target, don't drift."},
+            {h:"Back-picks",p:"Big lead? A snap throw behind the runner keeps him honest. Set it up pre-pitch."}],
+          kp:["Pop time ~1.9–2.0s to second","Quick transfer, four-seam grip","Throw low to the glove-side of the bag","Back-pick aggressive leads"] },
+
+        { id:"calling", n:4, title:"Game Calling", sub:"Sequence pitches, set up hitters",
+          body:[
+            {h:"Know the inputs",p:"Call off your pitcher's best stuff today, the hitter's weakness, the count, the situation, and what you've already shown."},
+            {h:"Sequencing",p:"Establish a fastball you can locate to both sides, then work off it. Change eye level and speeds — the off-speed plays off the velocity gap. Tunnel pitches that share an early path so the hitter reads them late."},
+            {h:"Counts",p:"Ahead (0-2,1-2): expand, chase, waste nothing down the middle. Behind (2-0,3-1): go to the pitch he can throw for a strike."},
+            {h:"Read the swing",p:"Late on the heater? Keep pumping it. Out front on the off-speed? Stay soft. Vary the pattern so the hitter can't guess."}],
+          kp:["Pitch to your pitcher's strengths first","Change eye level & speeds","Expand ahead, zone-up behind","Let the swing rewrite the plan"] },
+
+        { id:"signs", n:5, title:"Signs & Communication", sub:"Call it in, keep it secret",
+          body:[
+            {h:"Basic signs",p:"One fastball, two curve, three slider, four change, wiggle for location — simple with bases empty or a runner on first only."},
+            {h:"Runner on second",p:"He can see your fingers and relay location. Switch to an indicator/sequence system; change it the moment it's cracked. Have the pitcher step off if he's confused rather than guess."},
+            {h:"PitchCom era",p:"Electronic signaling means less to steal — but you still own the decision."},
+            {h:"Mound visits",p:"Reset a rattled pitcher, change the sequence, buy a reliever time. Keep it short; know the visit limit."}],
+          kp:["Empty bases: simple one-finger system","Runner on 2B: indicator sequence","Change signs the moment they're cracked","Visits reset the pitcher & plan"] },
+
+        { id:"fielding", n:6, title:"Fielding the Position", sub:"Pop-ups, bunts, plays at the plate",
+          body:[
+            {h:"Pop-ups",p:"A ball popped behind the plate drifts BACK toward the infield. Turn your back to the infield, rip the mask and toss it clear, settle under it, two hands. You have lowest priority — yield to any fielder who calls it."},
+            {h:"Bunts",p:"Field it, plant, throw. You see the whole play — call the base LOUD ('one!', 'two!', 'three!'). Take the sure out; never force a bad throw."},
+            {h:"Plays at the plate",p:"Catch first, then tag. You can't block the plate without the ball — give a lane, set up in front, sweep the tag. On a force at home, tag the plate, not the runner."},
+            {h:"Back up first",p:"Routine grounder, nobody forcing you home? Sprint up the line in foul ground to back up the throw."}],
+          kp:["Pop-ups drift to the infield — turn your back","Clear the mask from your path","Call the base on bunts, take the sure out","Give a lane; catch, then tag"] },
+
+        { id:"situational", n:7, title:"Situational Defense", sub:"Quarterback the whole field",
+          body:[
+            {h:"Pre-pitch",p:"Reset outs, count, runners, score, batter. Remind fielders of the out count and the play."},
+            {h:"Cutoffs & relays",p:"You direct traffic at the plate: 'cut', 'cut & relay', or 'let it go'. You see the runner and the throw."},
+            {h:"Run-downs",p:"Push the runner back toward the base he came from, throw early, minimize throws."},
+            {h:"Communicate",p:"Loud, early, specific. You and the pitcher face the whole field — use it."}],
+          kp:["Reset outs/count/runners every pitch","Voice the cutoff: cut, relay, or let go","Run-downs: push back, throw early","Direct the defense"] },
+
+        { id:"leadership", n:8, title:"Leadership & Tempo", sub:"Own the game behind the plate",
+          body:[
+            {h:"Control tempo",p:"Set the rhythm. Slow a rattled pitcher, speed up when he's rolling. A quick confident target keeps everyone sharp."},
+            {h:"Manage the pitcher",p:"Know who needs a kick and who needs a calm hand."},
+            {h:"Coach on the field",p:"You see every pitch, every hitter, the whole defense. Position fielders and keep heads in the next play."},
+            {h:"Short memory",p:"Passed ball, bad call, error — flush it. The next pitch is the only one that matters."}],
+          kp:["You control the tempo","Read what each pitcher needs","Position & remind the defense","Short memory — win the next pitch"] }
+      ]
+    },
+
+    /* ============== MIF — MIDDLE INFIELD (SS / 2B) ============== */
+    MIF: {
+      key: "MIF",
+      label: "Middle IF (SS/2B)",
+      positions: ["SS","2B"],
+      lessons: [
+        { id:"mif-depths", n:1, title:"Depths & Positioning", sub:"Where you stand decides the play",
+          body:[
+            {h:"Straight up",p:"Normal cutout, middle infielders in the holes. Your default with nobody on or a runner you're not conceding."},
+            {h:"Double-play depth",p:"With a force at second and fewer than two outs, step a couple of feet in and toward the bag so you can turn two. One out: play a touch shallower to still get the lead runner."},
+            {h:"Halfway",p:"Slow runner on third, or you'd still like a DP: corners in, you at DP depth — concede nothing automatically but you can still go home on a hard ball."},
+            {h:"No-doubles",p:"Late with a lead, play back for the sure out at first while the outfield goes deep and guards the lines."}],
+          kp:["Default: in the holes, straight up","Force at 2B, <2 outs: DP depth","Halfway when the run on 3B is slow","Play back late with a lead"] },
+
+        { id:"mif-dp", n:2, title:"Turning Two", sub:"Feeds, footwork, and the pivot",
+          body:[
+            {h:"The feed",p:"Chest-high and firm, led to the bag so the pivot man takes it moving toward his throw. A good feed makes the turn; a lazy one kills it."},
+            {h:"The pivot",p:"Take the feed, clear the bag and the runner, and throw across your body on a line to first. Catch, clear, fire — don't catch and gather."},
+            {h:"Who covers",p:"Set it pre-pitch with a mouth or glove sign ('you' / 'me'). On a ball to the pitcher or first-base side, or a steal with a right-handed pull hitter up, the shortstop often takes the bag."},
+            {h:"Don't force it",p:"Slow runner, no DP there, or the game on the line? Take the sure out. A thrown-away DP is two bases for nothing."}],
+          kp:["Feed chest-high, firm, led to the bag","Catch, clear the runner, fire","Call who covers 2B pre-pitch","No DP there? Take the sure out"] },
+
+        { id:"mif-cutoffs", n:3, title:"Cutoffs & Relays", sub:"Be the middle man on the deep ball",
+          body:[
+            {h:"Cutoff vs relay",p:"A cutoff lines up between the outfielder and the base to redirect or cut the throw. A relay is the middle man on a ball the outfielder can't reach the base with on one throw."},
+            {h:"Who takes it",p:"Throw to third: ball to left, the SS is the cut/relay; ball to center or right with a runner going third, the SS handles it. Throw to second: ball to right, the 2B is the cutoff from that side; ball to left or center, the 2B covers while the SS relays."},
+            {h:"Line it up",p:"Set up on the throwing-arm side of the target so a redirect is a clean crow-hop. On a ball to the wall, run a trailer behind you for options."},
+            {h:"Listen",p:"The catcher or infielder who sees the play calls 'Cut!' plus a base number ('Cut-4!' = home). No call? You make the decision yourself."}],
+          kp:["Cutoff redirects; relay chains a deep throw","SS cuts to 3B; 2B cuts from the RF side","Line up on your throwing-arm side","No call = read it and decide yourself"] },
+
+        { id:"mif-bunt", n:4, title:"Bunt Coverage", sub:"Cover the bag behind the charge",
+          body:[
+            {h:"Runner on first",p:"The 1B charges; you (2B) rotate to cover first, the SS covers second, the pitcher breaks to the third-base line. Get the sure out at first."},
+            {h:"First and second",p:"Standard: corners charge, the SS covers third for the force, the 2B covers first. Take the out at first; take the lead at third only if it's clean."},
+            {h:"Wheel play",p:"Aggressive version for the lead runner: the third baseman crashes, the SS covers third, the 2B covers first. High risk — it leaves holes, can't run on back-to-back pitches, and shouldn't be overused."},
+            {h:"Keep it simple",p:"Too many bunt plays confuse the defense. Communicate loudly and default to the sure out unless the lead out is a sure thing — the catcher calls the base."}],
+          kp:["Runner on 1B: 2B covers first, SS covers second","1st & 2nd: SS covers third for the force","Wheel = 3B crashes, SS to third (lead runner)","Loud comms, default to the sure out"] },
+
+        { id:"mif-first-third", n:5, title:"First-and-Third", sub:"Read the double steal",
+          body:[
+            {h:"The question",p:"Runners on first and third, offense threatening a double steal. Everything turns on the run at third — concede it or defend it based on score, inning, and outs. Signal the play pre-pitch."},
+            {h:"Throw through",p:"Catcher throws straight to second for the out — concedes the run at the plate most of the time. Fine when you're down a run early and the run on third doesn't hurt."},
+            {h:"Cut and look",p:"Throw toward second but the cutoff — SS, 2B, or the pitcher — intercepts and checks the runner at third, then throws home if he breaks."},
+            {h:"Freeze him",p:"Catcher snaps it back to the pitcher, or the pitcher steps off, to freeze the runner at third; then read and attack. A fake to second and a look back does the same."}],
+          kp:["The run on 3B drives the decision","Throw through = take the out at 2B","Cut-and-look: intercept, check third, throw home","Step-off / fake to freeze the lead runner"] },
+
+        { id:"mif-pop", n:6, title:"Pop-up Priority", sub:"You're the boss of the infield",
+          body:[
+            {h:"The order",p:"Back-to-front, middle over side: CF, then the corner outfielders, then SS, 2B, the corner infielders, pitcher, catcher. The deeper player coming in has the easier catch and the right of way."},
+            {h:"Outfield trumps you",p:"Any outfielder who can reach the ball coming in has priority over you — peel off the moment he calls it."},
+            {h:"SS runs the infield",p:"The shortstop is the boss on infield pops; the catcher and pitcher yield to everyone. Don't let a soft pop drop between bodies."},
+            {h:"Call it",p:"The player taking it calls it loud and repeated ('Ball! Ball! Ball!'); everyone else echoes 'Take it!' and clears."}],
+          kp:["CF > corner OF > SS > 2B > corners > P > C","Outfield coming in has priority","SS is the boss of infield pops","Loud, repeated call; everyone else echoes"] },
+
+        { id:"mif-holding", n:7, title:"Holding Runners & Picks", sub:"Shrink the lead, steal an out",
+          body:[
+            {h:"Share the running game",p:"Controlling steals is the pitcher's time to the plate plus the catcher's pop time plus your picks and looks. Even varying the hold without throwing over disrupts a runner's timing."},
+            {h:"Daylight & timing picks",p:"Back-pick at second on a daylight or timing play — when you see daylight between you and the runner, or on a pre-set count with the pitcher. Signs set it up; sell it."},
+            {h:"Catch a lazy runner",p:"A runner who drifts off the bag or stops watching is a free out. Set the sign, break behind him, and let the catcher or pitcher deliver the ball."},
+            {h:"Know who covers",p:"Decide pre-pitch who takes the bag on the pick or the steal so you're not both there — or both gone."}],
+          kp:["Steals are stopped by the whole battery + you","Back-pick on daylight / timing plays","Lazy lead = free out; set it and break","Pre-set who covers the bag"] }
+      ]
+    },
+
+    /* ============== CIF — CORNER INFIELD (1B / 3B) ============== */
+    CIF: {
+      key: "CIF",
+      label: "Corners (1B/3B)",
+      positions: ["1B","3B"],
+      lessons: [
+        { id:"cif-depths", n:1, title:"Corner Positioning", sub:"A step off the line — or on it",
+          body:[
+            {h:"Straight up",p:"A few steps off the line, normal depth. Your default with nobody on or a runner you're not conceding."},
+            {h:"Corners in",p:"Likely bunt or squeeze: creep in off the grass to field it and get a jump on the play. Middle infield sits at DP depth behind you."},
+            {h:"Infield in",p:"Runner on third, fewer than two outs, and that run must be stopped: play up on the grass to get the out at the plate. You're conceding the ground-ball hole — it costs over .100 in average against, so only do it when the run matters."},
+            {h:"Guard the line",p:"Late with a lead, hug the line so nothing gets by for a double. Give up the single through the hole; take away the extra base."}],
+          kp:["Default: a few steps off the line","Creep in for a bunt / squeeze","Infield in stops the run at 3B — at a cost","Late lead: guard the line"] },
+
+        { id:"cif-bunt", n:2, title:"Charging the Bunt", sub:"Attack it, then pick your base",
+          body:[
+            {h:"Who charges",p:"Runner on first, sac toward you at first: the 1B charges hard while the 2B rotates behind to cover the bag. Runners on first and second: both corners charge and the SS covers third for the force."},
+            {h:"Field and throw",p:"Pounce, field it moving through the ball, plant with your feet set toward the base, and throw. If you can't get a clean grip, bare-hand and clear it in one motion."},
+            {h:"Take the sure out",p:"Default to the out at first. Go to third for the lead runner only when it's a sure thing — a forced bad throw turns one base into two."},
+            {h:"Listen for the call",p:"The catcher sees the whole field and calls the base ('one!', 'two!', 'three!'). Field it, then take the base he calls."}],
+          kp:["1B charges, 2B covers the bag behind","1st & 2nd: both corners charge, SS to third","Set your feet to the base before you throw","Catcher calls the base — default to the sure out"] },
+
+        { id:"cif-holding", n:3, title:"Holding Runners & Picks", sub:"Foot on the bag, eyes on the lead",
+          body:[
+            {h:"Hold at first",p:"Runner on first with the bag open, the 1B holds — foot on the corner, give the pitcher a target for the throw-over, shrink the lead. With a big lead or a bunt threat, adjust your depth."},
+            {h:"Back-pick at third",p:"The 3B back-picks a runner who gets lazy or over-aggressive off the bag. Set it with the catcher pre-pitch and sell the pitch first."},
+            {h:"Vary the look",p:"Even without a throw, a varied hold and an occasional step disrupt the runner's timing and tip pitches to the catcher's running game."},
+            {h:"Catch the drift",p:"A runner who drifts after the pitch or stops watching the ball is a free out — the catcher's back-pick to you ends the inning if you're ready for it."}],
+          kp:["1B: foot on the bag, give a target, shrink the lead","3B back-picks the lazy runner","Vary the hold to disrupt timing","Be ready for the catcher's back-pick"] },
+
+        { id:"cif-cutoffs", n:4, title:"Cutoff Roles", sub:"Line up the throw home",
+          body:[
+            {h:"1B is the cutoff home",p:"In the common system, the first baseman is the cutoff to the plate on every outfield throw — come about 45 feet into the infield, in a straight line between the outfielder and home. The 3B stays home to cover the plate and third."},
+            {h:"Know your staff's system",p:"Some teams run a 3B-home system: on balls to left, the 3B is the home cutoff and the 1B covers first; on balls to center or right, the 1B cuts. Run whichever your coach teaches — just know which is yours before the pitch."},
+            {h:"Line it up",p:"Set up on the catcher's throwing-arm side so a redirect is a clean crow-hop. Give a loud, high target so the outfielder can aim through you."},
+            {h:"Read the call",p:"Listen for 'Cut!' and a base from the catcher. No call means let a good throw go through; a cut-and-throw goes wherever the trail runner is heading."}],
+          kp:["Common system: 1B is the cutoff home, ~45 ft in","3B stays home to cover the plate","Know your staff's system before the pitch","Give a high target; redirect on your arm side"] },
+
+        { id:"cif-lines", n:5, title:"No-Doubles & the Lines", sub:"Give the single, kill the double",
+          body:[
+            {h:"When",p:"Protecting a lead late — often the last inning or two — when a runner reaching second or third would be dangerous."},
+            {h:"How you play it",p:"Hug the line so nothing gets past you for a double; the outfield plays deep and shades the lines. You're willingly conceding the single in front."},
+            {h:"The trade",p:"A single in front of a drawn-back defense rarely beats you late; a double or triple puts the tying or winning run in scoring position. Take the extra base away every time."},
+            {h:"Stay disciplined",p:"Don't cheat toward the hole for a grounder — that's exactly the ball that goes down the line for two. Trust the plan."}],
+          kp:["Late with a lead: guard the line","Give up the single, take the double away","XBH late = run in scoring position","Don't cheat off the line for a grounder"] },
+
+        { id:"cif-first-third", n:6, title:"Verbal on First-and-Third", sub:"Be the eyes and the safety valve",
+          body:[
+            {h:"Talk the defense through it",p:"On a first-and-third double-steal look, the first baseman is the loud voice — alert everyone to the runners, the outs, and the called play before the pitch."},
+            {h:"Be ready for the rundown",p:"If the runner at first hangs between bags, you're in the rundown — push him back toward first, throw early, minimize throws, and watch the runner at third the whole time."},
+            {h:"Cover your bag",p:"When the catcher throws through or cuts, know whether you're covering first or crashing for the ball, so the bag is never left open."},
+            {h:"The run at third decides it",p:"Whether the defense concedes the plate or defends it comes down to score, inning, and outs — know the plan so your voice matches it."}],
+          kp:["1B is the loud voice on 1st-and-3rd","Ready for the rundown — push back, throw early","Know if you cover first or crash","Match your call to the team's plan"] }
+      ]
+    },
+
+    /* ===================== OF — OUTFIELD ===================== */
+    OF: {
+      key: "OF",
+      label: "Outfield",
+      positions: ["LF","CF","RF"],
+      lessons: [
+        { id:"of-depths", n:1, title:"Depths & Positioning", sub:"Play the hitter and the situation",
+          body:[
+            {h:"The three depths",p:"Shallow for a weak hitter, to cut a tying run off at the plate, or with nobody on and two outs. Normal as your default. Deep and toward the lines for no-doubles late with a lead."},
+            {h:"Shade by tendency",p:"Move with the hitter's spray, the pitcher, and the count — pull side for a power pull hitter, opposite-field for a slap hitter, adjust on a hitter's count."},
+            {h:"Know the run",p:"Your depth is a bet on the run that matters. Shallow concedes the gap to save a run at the plate; deep concedes the single to kill the extra-base hit."},
+            {h:"Reset every pitch",p:"Outs, score, inning, who's on — reset before each pitch so your first step is already decided."}],
+          kp:["Shallow / normal / deep by situation","Shade by hitter, pitcher, and count","Depth is a bet on the run that matters","Reset outs & runners every pitch"] },
+
+        { id:"of-reads", n:2, title:"Reads & Routes", sub:"First step wins the fly ball",
+          body:[
+            {h:"Read off the bat",p:"Pick up the ball off the barrel and get your first step right — that step, not raw speed, is what turns a double into an out. Don't drift; break hard and adjust."},
+            {h:"Take an efficient route",p:"Crossover step and run on an angle to a spot, not a curving drift behind the ball. Get behind it so you're moving through the catch toward your throw."},
+            {h:"Play the ball, not the wall",p:"On a deep ball, find the wall early with a glance or a feel, then come back to the ball so you can go up or play the carom without slowing."},
+            {h:"Line drives and the sun",p:"Freeze a beat on a liner to read up or down before committing. Use the glove or your free hand to shield the sun — never lose the ball to it."}],
+          kp:["First step beats top speed on a fly","Crossover and run an angle to the spot","Get behind the ball, moving to your throw","Find the wall early; shield the sun"] },
+
+        { id:"of-cutoff", n:3, title:"Throwing Through the Cutoff", sub:"Hit the middle man, let him decide",
+          body:[
+            {h:"Hit the cutoff",p:"Throw through the cutoff man chest-high on a line — one long hop if needed. He can let it go, cut and hold, or redirect to another base. A throw over his head gives away the trail runner."},
+            {h:"Field to throw",p:"Catch the ball moving toward your target with a crow-hop, so momentum is behind the throw. Line up the catch, your feet, and the base before the ball arrives."},
+            {h:"Know your base",p:"Hit the cutoff aligned to the base the lead runner threatens. On most plays that's the throw that keeps the double play or the trail runner alive, not the hero throw to the plate."},
+            {h:"Trust the chain",p:"The relay exists because you can't reach the base on a line from the gap or the wall. Give the relay a true, catchable throw and let the infield make the decision."}],
+          kp:["Throw through the cutoff chest-high, on a line","Crow-hop — momentum behind the throw","Aim at the base the lead runner threatens","Feed the relay; let the infield decide"] },
+
+        { id:"of-nodoubles", n:4, title:"No-Doubles Defense", sub:"Keep everything in front and in the park",
+          body:[
+            {h:"When",p:"Late and protecting a lead, when a runner in scoring position would be the dangerous run. Often the last inning or two."},
+            {h:"How you play it",p:"Play deep and shade toward the lines; the corner infielders guard the lines too. Nothing gets over you or past you for extra bases."},
+            {h:"Give the single",p:"Willingly concede the ball in front. A single rarely beats you late; a double or triple puts the tying or winning run on second or third."},
+            {h:"Come get it under control",p:"On the conceded single, charge and field it cleanly — don't let a soft hit roll into a double because you played it casually."}],
+          kp:["Late with a lead: deep and toward the lines","Keep everything in front and in the park","Give up the single, take the XBH away","Still charge and field the single cleanly"] },
+
+        { id:"of-backup", n:5, title:"Backing Up", sub:"Every throw gets a body behind it",
+          body:[
+            {h:"Back up your side",p:"Back up infield throws on your side: right field backs up throws to first, left field backs up throws to third, and center field backs up second on steals and DP throws and both gaps."},
+            {h:"No overthrow unbacked",p:"The rule of thumb: every throw should have a body behind it. When the ball is in the infield and you're not fielding it, you're backing up — move on every play."},
+            {h:"Back the outfielder too",p:"On a ball to the gap or the wall, the nearest outfielder fields it and you trail to back up the ball, the carom, and the relay."},
+            {h:"Angles",p:"Get deep enough and in line with the throw so a bad hop or a missed catch dies in your glove, not at the fence."}],
+          kp:["RF backs 1B, LF backs 3B, CF backs 2B & gaps","Not fielding it? You're backing up — move","Trail your outfielder on gap/wall balls","Get deep and in line with the throw"] },
+
+        { id:"of-priority", n:6, title:"Communication & Priority", sub:"Center field is the boss",
+          body:[
+            {h:"The order",p:"Center field has priority over the corner outfielders, and any outfielder coming in has priority over every infielder. The deeper player moving in has the easier, safer catch."},
+            {h:"CF runs the grass",p:"The center fielder is the captain of the outfield — if he calls it, it's his, and the corners give way."},
+            {h:"Call it loud, call it early",p:"The player taking it calls 'Ball!' loud and repeated; everyone else echoes 'Take it!' and peels off. Priority is the right of way, not a duty to catch everything."},
+            {h:"First call man",p:"On a ball into the gap or down the line, the outfielder closest to it is the first voice and calls which base the throw goes to; the rest echo."}],
+          kp:["CF > corner OF; any OF coming in > IF","CF is the captain of the outfield","Call loud and repeated; others echo & clear","Closest outfielder calls the base"] }
+      ]
+    },
+
+    /* ===================== P — PITCHER ===================== */
+    P: {
+      key: "P",
+      label: "Pitcher",
+      positions: ["P"],
+      lessons: [
+        { id:"p-fifth-infielder", n:1, title:"The Fifth Infielder", sub:"Your job isn't done at release",
+          body:[
+            {h:"Finish in fielding position",p:"The follow-through should land you square and balanced, glove up, eyes on the hitter — ready to field, not falling off to one side. A pitcher who finishes under control turns comebackers into outs."},
+            {h:"Know the play before the pitch",p:"Outs, runners, and the called bunt or steal coverage — know where you're going with the ball before you throw it, so you're reacting, not deciding."},
+            {h:"PFP is real practice",p:"Pitcher's Fielding Practice — covering first, comebackers, bunts, backing up — wins games that stuff alone doesn't. Treat it like a pitch."},
+            {h:"Control the running game too",p:"Your defense starts with holding runners and fielding your position, not just getting the hitter out."}],
+          kp:["Finish balanced, glove up, ready to field","Know the coverage before you pitch","PFP is practice, not a warm-up","You're the fifth infielder every pitch"] },
+
+        { id:"p-cover-first", n:2, title:"Covering First", sub:"Break on any ball to the right side",
+          body:[
+            {h:"Break immediately",p:"On any ball hit to the first baseman's right or into the hole, break hard toward first — don't wait to see if he gets it. If he fields it, you take the throw and get the out."},
+            {h:"Run the right path",p:"Run toward a point a few steps up the line from the bag, then turn and run the line to first, so you arrive under control and parallel to the throw — not crossing in front of the runner."},
+            {h:"Take the feed early",p:"Give the first baseman a target; take the feed a couple of steps before the bag so you can find the base. Touch the inside edge of the bag and clear toward the infield to avoid the runner."},
+            {h:"Then look",p:"After the out at first, come up throwing — a trail runner rounding a base is an easy second out if you're ready."}],
+          kp:["Break on any ball to the right side — don't wait","Angle up the line, then run the line to the bag","Take the feed early; touch the inside edge","Record the out, then look for the trail runner"] },
+
+        { id:"p-comebackers", n:3, title:"Comebackers & the 1-6-3", sub:"Field it, set, pick your base",
+          body:[
+            {h:"Field it clean",p:"Knock it down first — body behind the ball when you can. A comebacker is a sure out if you don't rush it; most are thrown away by hurrying the feet and the grip."},
+            {h:"Set your feet",p:"Field, set, and throw on a line — don't flip it off balance. Get a four-seam grip if there's time; accuracy beats a rushed laser."},
+            {h:"Start the double play",p:"With a force at second, turn and feed the bag chest-high and led to the pivot (the 1-6-3 / 1-4-3). A good, firm feed makes the turn — a soft one kills it."},
+            {h:"Check the lead runner",p:"Runner on third, fewer than two outs with the infield in? Look him back or throw home if he breaks before you take the easy out."}],
+          kp:["Knock it down — body behind it","Field, set, throw on a line","Force at 2B: feed chest-high, led to the pivot","Check the lead runner before the easy out"] },
+
+        { id:"p-bunt", n:4, title:"Bunt Coverage", sub:"Off the mound and field the middle",
+          body:[
+            {h:"Break off the mound",p:"On a bunt, come off hard under control and field the middle of the field. With a runner on first the corners charge and you often take anything up the third-base line; on first and second the corners crash and you field what's in the middle."},
+            {h:"Field it like a corner",p:"Pounce, set your feet to the base, and throw — or bare-hand and clear in one motion if you can't grip it. Don't throw off balance."},
+            {h:"Take the base the catcher calls",p:"The catcher sees the whole field and calls the base ('one!', 'two!', 'three!'). Trust the call and take the sure out unless the lead out is certain."},
+            {h:"Default to the sure out",p:"A forced throw to third or second turns a sacrifice into a rally. Get the out you're sure of."}],
+          kp:["Break off the mound, field the middle","Set your feet to the base before throwing","Take the base the catcher calls","Default to the sure out"] },
+
+        { id:"p-holding", n:5, title:"Holding Runners", sub:"Control the clock to the plate",
+          body:[
+            {h:"Your time matters most",p:"Controlling the running game starts with your time to the plate. About 1.3 seconds or quicker is 'controllable' — slower than that and the runner leaves on you no matter how good the catcher's pop time is."},
+            {h:"Slide-step and vary holds",p:"Use a slide-step to cut your time, and vary your holds and looks so the runner can never time your first move. Even without a throw-over, a varied hold freezes the runner."},
+            {h:"Back-picks and daylight",p:"Work pickoffs and daylight plays with the middle infielders off pre-set signs. A well-timed throw-over or step-off resets an aggressive lead."},
+            {h:"Weigh the trade",p:"Slide-steps and quick holds can cost a little stuff or command — weigh the steal threat against the hitter at the plate and pick your spots."}],
+          kp:["~1.3s to the plate is 'controllable'","Slide-step; vary holds and looks","Back-pick on daylight / timing plays","Trade a little stuff only when the steal matters"] }
+      ]
+    }
+
+  }
+};
+function lessonTrackFor(pos){if(pos==='C')return'C';if(pos==='P')return'P';if(pos==='SS'||pos==='2B')return'MIF';if(pos==='1B'||pos==='3B')return'CIF';return'OF';}
+function activeTrackKey(){return S.track||lessonTrackFor(S.position)||'C';}
+function activeLessons(){var t=CURRICULUM_V2&&CURRICULUM_V2.tracks[activeTrackKey()];return (t&&t.lessons)||LESSONS;}
+function allLessons(){return CURRICULUM_V2?Object.keys(CURRICULUM_V2.tracks).reduce((a,k)=>a.concat(CURRICULUM_V2.tracks[k].lessons),[]):LESSONS;}
+const CARDS=[
+ {cat:"Throwing",q:"Elite pop time to second?",a:"~1.9 seconds (2.0s is very good)"},
+ {cat:"Throwing",q:"Where do you aim a throw to second?",a:"Low, to the fielder's glove-side of the bag"},
+ {cat:"Throwing",q:"Grip on the transfer?",a:"Four-seam, for a straight carrying throw"},
+ {cat:"Throwing",q:"What is a back-pick?",a:"A snap throw behind a leading runner"},
+ {cat:"Framing",q:"Which way do you receive a borderline pitch?",a:"Moving IN toward the middle of the zone"},
+ {cat:"Framing",q:"How do you steal the low strike?",a:"Turn the glove thumb-down, catch from underneath"},
+ {cat:"Framing",q:"What does 'sticking' a pitch mean?",a:"Catch and hold it briefly in the zone"},
+ {cat:"Blocking",q:"Where is your chin when blocking?",a:"Tucked to the chest"},
+ {cat:"Blocking",q:"What fills the gap between your legs?",a:"The glove (the five-hole)"},
+ {cat:"Blocking",q:"Catch it clean or block it?",a:"Block first — keep it in front"},
+ {cat:"Game Calling",q:"First input when choosing a pitch?",a:"Your pitcher's best stuff that day"},
+ {cat:"Game Calling",q:"0-2 count approach?",a:"Expand off the plate; waste nothing hittable"},
+ {cat:"Game Calling",q:"Two ways to disrupt timing?",a:"Change speeds and eye level"},
+ {cat:"Signs",q:"One finger means…",a:"Fastball"},
+ {cat:"Signs",q:"Why change signs with a runner on 2B?",a:"He can see and relay your fingers"},
+ {cat:"Signs",q:"System used with a runner on second?",a:"An indicator / sequence system"},
+ {cat:"Fielding",q:"Which way does a pop-up behind the plate drift?",a:"Back toward the infield"},
+ {cat:"Fielding",q:"What do you do with your mask on a pop-up?",a:"Rip it off, toss it clear of your path"},
+ {cat:"Fielding",q:"Catch first or tag first at the plate?",a:"Catch the ball first, then tag"},
+ {cat:"Fielding",q:"Can you block the plate without the ball?",a:"No — give the runner a lane"},
+ {cat:"Fielding",q:"On a bunt, who calls the base?",a:"The catcher — you see the whole play"},
+ {cat:"Situational",q:"What do you reset before every pitch?",a:"Outs, count, runners, score, batter"},
+ {cat:"Situational",q:"Your three cutoff calls on a throw home?",a:"'Cut', 'cut & relay', or 'let it go'"},
+ {cat:"Situational",q:"In a run-down, which way do you push the runner?",a:"Back toward the base he came from"},
+ {cat:"Leadership",q:"Best mindset after a passed ball?",a:"Short memory — win the next pitch"},
+ {cat:"Leadership",q:"Who sees the entire defense every pitch?",a:"The catcher (and pitcher)"},
+];
+
+/* ===================== TRAINING SCENARIOS (Baseball-IQ style) ===================== */
+/* setup.runners: bases occupied. highlight: fielder getting the ball. ball: optional target label (base key) */
+const LEVELS=[["tball","T-Ball"],["youth","Youth"],["hs","High School"],["pro","Pro"]];
+const TRAIN=[
+ {level:"tball",cat:"Fielding",title:"Double Play Depth",runners:["first"],highlight:"SS",outs:1,inning:"TOP 3",score:{us:2,them:2},
+  situation:"Runner on first, one out. Ground ball to the shortstop.",
+  prompt:"Where should the shortstop throw to start the double play?",
+  opts:["First base","Second base","Third base","Home plate"],answer:1,
+  ex:"Get the lead force at second, then relay to first. The runner from first is forced at second.",
+  anim:[{o:"ball",f:"SS",t:"second"},{o:"ball",f:"second",t:"first"},{o:"run",f:"first",t:"second"}]},
+ {level:"tball",cat:"Fielding",title:"Cover the Plate",runners:["third"],highlight:"3B",outs:1,inning:"BOT 4",score:{us:1,them:2},
+  situation:"Runner on third, one out. Ground ball to third.",
+  prompt:"As the catcher, what do you do?",
+  opts:["Back up first base","Stay home, give a target for the play at the plate","Charge the ball","Cover second base"],answer:1,
+  ex:"The runner on third will try to score. Stay home, give a target, catch, then sweep-tag giving a lane.",
+  anim:[{o:"ball",f:"3B",t:"home"},{o:"run",f:"third",t:"home"}]},
+ {level:"youth",cat:"Base Running",title:"Tag or Force?",runners:["second"],highlight:"SS",outs:1,inning:"TOP 2",score:{us:0,them:0},
+  situation:"Runner on second only, one out. Ground ball to short.",
+  prompt:"Is the runner forced to advance?",
+  opts:["Yes, forced to third","No — first base is open, so no force","Only with two outs","Yes, forced home"],answer:1,
+  ex:"With first base open, the runner on second is NOT forced. He advances at his own risk; the play is at first.",
+  anim:[{o:"ball",f:"SS",t:"first"}]},
+ {level:"youth",cat:"Fielding",title:"Pop-Up Behind",runners:[],highlight:"C",outs:0,inning:"BOT 5",score:{us:3,them:1},
+  situation:"Nobody on. Batter pops it straight back, high behind the plate.",
+  prompt:"How does the catcher play it?",
+  opts:["Drift back facing the mound","Turn your back to the infield, clear the mask, settle under it","Let the pitcher take it","Catch it one-handed on the run"],answer:1,
+  ex:"Backspin carries it back toward the infield. Turn your back to the infield, toss the mask clear, two hands.",
+  anim:[{o:"ball",f:"home",t:"popup"},{o:"ball",f:"popup",t:"home"}]},
+ {level:"hs",cat:"Strategy",title:"Throw Home?",runners:["second","third"],highlight:"SS",outs:1,inning:"BOT 6",score:{us:7,them:3},
+  situation:"Bottom 6, you're up 7-3. Runners on 2nd and 3rd, one out, infield back. Ground ball to short.",
+  prompt:"What's the smart play?",
+  opts:["Throw home to stop the run","Take the sure out at first, concede the run","Start a rundown","Throw to third"],answer:1,
+  ex:"Up 4 in the 6th, one run doesn't matter — that's why the infield is playing back. Take the sure out, concede the run. (Flip it: tie game in the 9th with the infield IN, now you go home.)",
+  anim:[{o:"ball",f:"SS",t:"first"},{o:"run",f:"third",t:"home"}]},
+ {level:"hs",cat:"Fielding",title:"The Bunt",runners:["first","second"],highlight:"C",outs:0,inning:"TOP 7",score:{us:4,them:4},
+  situation:"Runners on 1st and 2nd, nobody out. Batter bunts it in front of the plate.",
+  prompt:"Best play if you field it cleanly and set your feet?",
+  opts:["Always take the out at first","Get the lead out at third — and call the base loudly","Throw home","Let it roll foul"],answer:1,
+  ex:"If it's there, the lead out at third is huge — call it LOUD ('Three! Three!'). If not, take the sure out. Never force it.",
+  anim:[{o:"ball",f:"home",t:"bunt"},{o:"ball",f:"bunt",t:"third"},{o:"run",f:"second",t:"third"}]},
+ {level:"hs",cat:"Base Running",title:"Runner Stealing",runners:["first"],highlight:"C",outs:1,inning:"BOT 3",score:{us:2,them:1},
+  situation:"Runner on first takes off on the pitch. It's a clean fastball you catch.",
+  prompt:"Catcher's throw?",
+  opts:["Hold the ball, concede the base","Quick transfer, four-seam, throw low to the glove-side of second","Throw to third","Fake and run at him"],answer:1,
+  ex:"Tight transfer, four-seam grip, throw low to the glove-side of the bag so the tag comes straight down. ~2.0s pop time.",
+  anim:[{o:"ball",f:"home",t:"second"},{o:"run",f:"first",t:"second"}]},
+ {level:"pro",cat:"Strategy",title:"Back-Pick",runners:["first"],highlight:"C",outs:2,inning:"TOP 9",score:{us:4,them:3},
+  situation:"Two outs, runner on first with a big, careless lead, not reading the pitch.",
+  prompt:"Opportunity for the catcher?",
+  opts:["Nothing — return to the pitcher","Back-pick to first to catch the lead","Throw to second","Fake to third"],answer:1,
+  ex:"A lazy lead is a back-pick target. Snap throw to first (set up pre-pitch) can end the inning on the third out.",
+  anim:[{o:"ball",f:"home",t:"first"}]},
+ {level:"pro",cat:"Strategy",title:"Cut It Off",runners:["second"],highlight:"CF",outs:1,inning:"BOT 8",score:{us:3,them:3},
+  situation:"Runner on 2nd, one out. Single to center, runner waved home.",
+  prompt:"Catcher's job on the play?",
+  opts:["Run into center for the ball","Line up the cutoff, call cut or let-it-go, set up for the tag","Block the plate without the ball","Cover second"],answer:1,
+  ex:"You run the play at the plate: line up the cutoff with your voice, decide, then set up in front and sweep-tag.",
+  anim:[{o:"ball",f:"CF",t:"mound"},{o:"ball",f:"mound",t:"home"},{o:"run",f:"second",t:"home"}]},
+ {level:"pro",cat:"Rules",title:"Blocking the Plate",runners:["third"],highlight:"LF",outs:1,inning:"TOP 9",score:{us:5,them:4},
+  situation:"Runner tagging from third on a fly to left. Throw coming home.",
+  prompt:"Where do you set up?",
+  opts:["Straddle the plate to block it","In front of the plate, give the runner a lane, catch then tag","Behind the plate","On the third-base line"],answer:1,
+  ex:"You can't block the plate without the ball. Set up in front, give a lane, catch the ball, then apply a sweep tag.",
+  anim:[{o:"ball",f:"LF",t:"home"},{o:"run",f:"third",t:"home"}]},
+];
+/* v6 content (Content/Curriculum lane); source of truth: content/scenarios-v2.js */
+const CONTENT_V2 ={
+
+  /* ================= TRAINING SCENARIOS (28) ================= */
+  TRAIN: [
+
+    /* ----------------- FIELDING & POSITIONING (7) ----------------- */
+    {
+      level:"tball", cat:"Fielding & Positioning", title:"Pop-Up Behind the Plate",
+      runners:[], highlight:"C", you:"C",
+      inning:"BOT 1", inningNum:1, outs:0, count:"0-0", score:{us:0,them:0},
+      situation:"First inning, no score, nobody on. The batter pops it straight up, high behind the plate.",
+      prompt:"How does the catcher play it?",
+      opts:["Drift back facing the mound","Turn your back to the infield, clear the mask, settle under it with two hands","Wait for the pitcher to take it","Catch it bare-handed on the run"],
+      answer:1,
+      ex:"Backspin drags a ball hit straight back toward the infield. Turn your back to the infield, rip the mask and toss it clear of your path, settle under it, two hands.",
+      pitch:"fly",
+      anim:[{o:"ball",f:"home",t:"popup"},{o:"ball",f:"popup",t:"home"}]
+    },
+    {
+      level:"youth", cat:"Fielding & Positioning", title:"Double-Play Depth",
+      runners:["first"], highlight:"SS", you:"SS",
+      inning:"TOP 4", inningNum:4, outs:0, count:"1-1", score:{us:2,them:2},
+      situation:"Tie game, 2\u20132 in the 4th. Runner on first, nobody out. Where do the middle infielders set up before the pitch?",
+      prompt:"Best positioning for the shortstop and second baseman?",
+      opts:["Deep, at the edge of the outfield grass","Double-play depth \u2014 a step in and a step toward the bag","Right on top of second base","Shaded hard toward the line"],
+      answer:1,
+      ex:"With a runner on first and fewer than two outs, play double-play depth: a couple steps in and toward the bag so you can turn two. You trade a little range for a shot at two outs.",
+      anim:[{o:"ball",f:"SS",t:"second"},{o:"ball",f:"second",t:"first"},{o:"run",f:"first",t:"second"}]
+    },
+    {
+      level:"hs", cat:"Fielding & Positioning", title:"Infield In or Back?",
+      runners:["third"], highlight:"SS", you:"3B",
+      inning:"BOT 8", inningNum:8, outs:1, count:"0-0", score:{us:0,them:0},
+      situation:"Tie game, 0\u20130, bottom of the 8th. Runner on third, one out. How does the infield play?",
+      prompt:"How should the infield set up?",
+      opts:["Play back and take the out at first","Play the infield IN to cut the run at the plate","Double-play depth","Guard the lines"],
+      answer:1,
+      ex:"Tied in the 8th, one run is the ballgame \u2014 play the infield IN to take the run away at the plate on a grounder. You give up range and some hits, but stopping that run is worth it this late in a tie.",
+      anim:[{o:"ball",f:"SS",t:"home"},{o:"run",f:"third",t:"home"}]
+    },
+    {
+      level:"pro", cat:"Fielding & Positioning", title:"No-Doubles Depth",
+      runners:[], highlight:"RF", you:"RF",
+      inning:"TOP 9", inningNum:9, outs:0, count:"0-0", score:{us:4,them:3},
+      situation:"You lead 4\u20133, top of the 9th, nobody on, nobody out. How do the outfielders play?",
+      prompt:"Best outfield positioning protecting a one-run lead?",
+      opts:["Play shallow to cut off a run at the plate","No-doubles depth \u2014 play deep and guard the lines","Normal depth, straight up","Shade everyone to center"],
+      answer:1,
+      ex:"Protecting a one-run lead in the 9th with nobody on, play no-doubles: deep, guarding the lines. A single can't beat you, but an extra-base hit puts the tying run in scoring position \u2014 keep the ball in front and in the park.",
+      pitch:"line",
+      anim:[{o:"ball",f:"RF",t:"mound"}]
+    },
+    {
+      level:"hs", cat:"Fielding & Positioning", title:"Charge the Bunt",
+      runners:["first"], highlight:"3B", you:"3B",
+      inning:"TOP 2", inningNum:2, outs:0, count:"0-0", score:{us:1,them:0},
+      situation:"Up 1\u20130 in the 2nd. Runner on first, nobody out, a clear sacrifice-bunt look. Where does the third baseman set up?",
+      prompt:"Best pre-pitch positioning for the corner?",
+      opts:["Play back at normal depth","Creep in, read the batter, ready to charge the bunt","Hold at the bag","Shade toward the line for a double"],
+      answer:1,
+      ex:"In an obvious sac-bunt look the corners creep in and read the hitter, ready to charge, field, and get the lead out if the bunt's hard enough. Don't commit so early that a slug-bunt or a swing beats you.",
+      anim:[{o:"ball",f:"home",t:"bunt"},{o:"ball",f:"bunt",t:"second"},{o:"run",f:"first",t:"second"}]
+    },
+    {
+      level:"youth", cat:"Fielding & Positioning", title:"Who Calls the Pop Fly?",
+      runners:[], highlight:"CF", you:"SS",
+      inning:"BOT 3", inningNum:3, outs:1, count:"0-0", score:{us:3,them:1},
+      situation:"Shallow pop fly in the gap between the shortstop and the center fielder. Both can reach it.",
+      prompt:"Who should take it, and what's the rule?",
+      opts:["The shortstop \u2014 infielders always have priority","The center fielder \u2014 the fielder coming in has priority, and he calls it loud","Whoever happens to be closer","Let it drop between them"],
+      answer:1,
+      ex:"A fielder moving in on the ball has priority over one going back, so the outfielder takes a catchable pop in the gap and calls it loud and early. The infielder peels off the moment he hears the call.",
+      pitch:"fly",
+      anim:[{o:"ball",f:"CF",t:"CF"}]
+    },
+    {
+      level:"pro", cat:"Fielding & Positioning", title:"Cover First",
+      runners:[], highlight:"1B", you:"P",
+      inning:"TOP 6", inningNum:6, outs:1, count:"1-2", score:{us:5,them:2},
+      situation:"Ground ball to the right side pulls the first baseman off the bag.",
+      prompt:"As the pitcher, what do you do?",
+      opts:["Stay on the mound and watch","Break hard toward first, give a target, take the feed and find the bag","Cover home","Back up third"],
+      answer:1,
+      ex:"On any ball to the right side the pitcher sprints to cover first, runs a controlled path to the bag, takes the underhand feed, and touches the inside corner. It's a routine out only if you break early.",
+      anim:[{o:"ball",f:"1B",t:"first"}]
+    },
+
+    /* ----------------- BASE/DEFENSE REACTIONS (7) ----------------- */
+    {
+      level:"tball", cat:"Base/Defense Reactions", title:"Cover the Plate",
+      runners:["third"], highlight:"3B", you:"C",
+      inning:"BOT 1", inningNum:1, outs:1, count:"0-0", score:{us:0,them:0},
+      situation:"Runner on third, one out. Ground ball to the third baseman, and the runner breaks for home.",
+      prompt:"As the catcher, what's your job?",
+      opts:["Back up first base","Stay home, give a target, catch the throw and sweep-tag","Charge the ball yourself","Run to cover second"],
+      answer:1,
+      ex:"The runner on third is trying to score, so stay home. Give the fielder a target, catch the throw, and apply a sweep tag while leaving the runner a lane to the plate.",
+      anim:[{o:"ball",f:"3B",t:"home"},{o:"run",f:"third",t:"home"}]
+    },
+    {
+      level:"youth", cat:"Base/Defense Reactions", title:"Runner Stealing Second",
+      runners:["first"], highlight:"C", you:"C",
+      inning:"TOP 5", inningNum:5, outs:1, count:"1-1", score:{us:2,them:2},
+      situation:"Tie game in the 5th. Runner on first takes off on the pitch \u2014 a clean fastball you catch.",
+      prompt:"Catcher's throw to stop the steal?",
+      opts:["Hold the ball, concede the base","Quick transfer, four-seam grip, throw low to the glove-side of second","Throw to third","Run at the runner"],
+      answer:1,
+      ex:"Tight transfer to a four-seam grip, throw low to the glove-side of the bag so the tag comes straight down. Elite pop time is ~1.9s; ~2.0s is very good.",
+      pitch:"take",
+      anim:[{o:"ball",f:"home",t:"second"},{o:"run",f:"first",t:"second"}]
+    },
+    {
+      level:"hs", cat:"Base/Defense Reactions", title:"Throw Home or Take the Out?",
+      runners:["third"], highlight:"SS", you:"SS",
+      inning:"TOP 8", inningNum:8, outs:1, count:"0-0", score:{us:7,them:3},
+      situation:"You lead 7\u20133 in the 8th. Runner on third, one out, infield playing back. Ground ball to short.",
+      prompt:"What's the smart play?",
+      opts:["Throw home to stop the run","Take the sure out at first and concede the run","Start a rundown","Throw to third"],
+      answer:1,
+      ex:"Up four runs in the 8th, one run doesn't hurt you \u2014 with the infield back, take the sure out at first and let the run score. Trading a run for an out is right when you're comfortably ahead.",
+      anim:[{o:"ball",f:"SS",t:"first"},{o:"run",f:"third",t:"home"}]
+    },
+    {
+      level:"pro", cat:"Base/Defense Reactions", title:"Cut It Off",
+      runners:["second"], highlight:"CF", you:"C",
+      inning:"BOT 7", inningNum:7, outs:1, count:"0-0", score:{us:4,them:2},
+      situation:"Up 4\u20132 in the 7th. Runner on second, one out. Single to center, the runner is waved home.",
+      prompt:"Catcher's job on the play?",
+      opts:["Run into the outfield for the ball","Line up the cutoff, call 'cut' or 'let it go', then set up in front for the tag","Block the plate without the ball","Cover second base"],
+      answer:1,
+      ex:"You quarterback the play at the plate: line up the cutoff with your voice, decide cut-or-let-it-go off the throw, then set up in front, catch, and sweep-tag. Don't let the batter take second on the throw.",
+      pitch:"line",
+      anim:[{o:"ball",f:"CF",t:"mound"},{o:"ball",f:"mound",t:"home"},{o:"run",f:"second",t:"home"}]
+    },
+    {
+      level:"youth", cat:"Base/Defense Reactions", title:"Ball in the Dirt, Runner On",
+      runners:["second"], highlight:"C", you:"C",
+      inning:"TOP 3", inningNum:3, outs:1, count:"0-2", score:{us:1,them:1},
+      situation:"0-2 count, runner on second. The breaking ball bounces in the dirt in front of the plate.",
+      prompt:"What do you do?",
+      opts:["Block it \u2014 drop the knees, chest over the ball, keep it in front","Pick at it bare-handed","Let it go and keep eyes on the runner","Jump clear of it"],
+      answer:0,
+      ex:"Block first, catch second. Drop the knees, chest over the ball, chin tucked, shoulders forward to deaden it toward the plate so the runner can't advance from second.",
+      pitch:"take",
+      anim:[{o:"ball",f:"mound",t:"dirt"},{o:"ball",f:"dirt",t:"home"}]
+    },
+    {
+      level:"hs", cat:"Base/Defense Reactions", title:"Fly Ball, Runner Tags from Third",
+      runners:["third"], highlight:"LF", you:"LF",
+      inning:"BOT 6", inningNum:6, outs:1, count:"0-0", score:{us:2,them:2},
+      situation:"Tie game, runner on third, one out. Fly ball to medium left field \u2014 deep enough for the runner to tag.",
+      prompt:"How does the left fielder play it?",
+      opts:["Catch flat-footed, then throw","Catch moving toward the plate, crow-hop, throw low through the cutoff","Let it drop to keep him at third","Throw behind the runner to third"],
+      answer:1,
+      ex:"Catch the ball moving toward your target with momentum, crow-hop, and throw low and on a line through the cutoff toward the plate. A one-hop strike the cutoff can handle beats an airmail.",
+      pitch:"fly",
+      anim:[{o:"ball",f:"LF",t:"home"},{o:"run",f:"third",t:"home"}]
+    },
+    {
+      level:"pro", cat:"Base/Defense Reactions", title:"First-and-Third, Runner Steals",
+      runners:["first","third"], highlight:"C", you:"C",
+      inning:"BOT 9", inningNum:9, outs:1, count:"1-1", score:{us:3,them:3},
+      situation:"Tie game, bottom of the 9th, runners on first and third, one out. The runner on first breaks for second.",
+      prompt:"What does the catcher do with the winning run on third?",
+      opts:["Fire through to second for the out","Concede second \u2014 look the runner back and keep the winning run at third","Throw to third","Run the ball toward the mound"],
+      answer:1,
+      ex:"With the winning run on third in a tie game, a throw through to second lets that run walk home if it gets by or the runner on third breaks. Concede the steal: check the runner back, hold the ball, keep the game tied.",
+      pitch:"take",
+      anim:[{o:"run",f:"first",t:"second"}]
+    },
+
+    /* ----------------- RULE SITUATIONS (7) ----------------- */
+    {
+      level:"tball", cat:"Rule Situations", title:"Force or Tag?",
+      runners:["second"], highlight:"SS", you:"SS",
+      inning:"TOP 2", inningNum:2, outs:1, count:"0-0", score:{us:0,them:0},
+      situation:"Runner on second only, one out. Ground ball to the shortstop.",
+      prompt:"Is the runner forced to advance to third?",
+      opts:["Yes \u2014 he must run","No \u2014 first base is open, so there's no force; tag him or take the out at first","Only with two outs","Yes, forced home"],
+      answer:1,
+      ex:"A force exists only when the batter-runner forces everyone behind him. With first base open, the runner on second is NOT forced \u2014 he advances at his own risk. Take the out at first, or tag the runner if he strays.",
+      anim:[{o:"ball",f:"SS",t:"first"}]
+    },
+    {
+      level:"youth", cat:"Rule Situations", title:"Infield Fly Rule",
+      runners:["first","second"], highlight:"SS", you:"SS",
+      inning:"BOT 4", inningNum:4, outs:0, count:"0-0", score:{us:1,them:2},
+      situation:"Runners on first and second, nobody out. The batter lifts an easy fly to the shortstop in the infield.",
+      prompt:"What's the ruling?",
+      opts:["Nothing special \u2014 play it live","Infield fly: the batter is out automatically, and the runners are not forced","The runners must tag up","It's a force play at third"],
+      answer:1,
+      ex:"With runners on first-and-second (or loaded) and fewer than two outs, an ordinary fly to the infield is an infield fly: the batter is out whether or not it's caught, so the defense can't drop it for a cheap double play. Runners may advance at their own risk but are not forced.",
+      pitch:"fly",
+      anim:[{o:"ball",f:"SS",t:"SS"}]
+    },
+    {
+      level:"hs", cat:"Rule Situations", title:"Dropped Third Strike",
+      runners:[], highlight:"C", you:"C",
+      inning:"TOP 5", inningNum:5, outs:1, count:"0-2", score:{us:3,them:1},
+      situation:"Two strikes, nobody on, one out. The pitch is a swinging third strike that you short-hop and don't catch cleanly.",
+      prompt:"What must the catcher do?",
+      opts:["Nothing \u2014 the batter is automatically out","Tag the batter or throw to first before he reaches, because the third strike wasn't caught","Throw to third","Call time"],
+      answer:1,
+      ex:"On an uncaught third strike with first base open (or with two outs), the batter can run. The strikeout isn't complete until you retire him \u2014 tag the batter or throw to first. With first empty and under two outs, hustle the ball to first.",
+      pitch:"swing-miss",
+      anim:[{o:"ball",f:"home",t:"first"}]
+    },
+    {
+      level:"pro", cat:"Rule Situations", title:"Blocking the Plate / Give a Lane",
+      runners:["third"], highlight:"LF", you:"C",
+      inning:"BOT 7", inningNum:7, outs:1, count:"0-0", score:{us:2,them:1},
+      situation:"Runner tagging from third on a fly to left, throw coming home. Where do you set up?",
+      prompt:"Catcher's positioning under the plate-collision rule?",
+      opts:["Straddle and block the plate to stop him","Set up in front, give the runner a lane, catch then sweep-tag","Set up behind the plate","Stand on the third-base line"],
+      answer:1,
+      ex:"Under the plate-collision rule you can't block the plate without the ball. Set up in front, leave the runner a lane, catch the throw, then apply a sweep tag. Blocking the lane without possession gives the run.",
+      pitch:"fly",
+      anim:[{o:"ball",f:"LF",t:"home"},{o:"run",f:"third",t:"home"}]
+    },
+    {
+      level:"hs", cat:"Rule Situations", title:"Runner Hit by a Batted Ball",
+      runners:["first"], highlight:"2B", you:"2B",
+      inning:"TOP 3", inningNum:3, outs:0, count:"1-0", score:{us:0,them:0},
+      situation:"A sharp ground ball up the middle strikes the runner from first while he's off the base, before it passes any fielder.",
+      prompt:"What's the ruling?",
+      opts:["Live ball, play on","The runner is out, the ball is dead, and the batter is awarded first base","The batter is out","Everyone returns, no pitch"],
+      answer:1,
+      ex:"A runner touched by a fair batted ball before it passes a fielder is out and the ball is dead; the batter is credited with a hit and awarded first. (A runner standing on his base hit by an infield-fly ball is the exception.)",
+      pitch:"ground",
+      anim:[{o:"ball",f:"home",t:"second"}]
+    },
+    {
+      level:"youth", cat:"Rule Situations", title:"Appeal the Early Tag-Up",
+      runners:["third"], highlight:"CF", you:"C",
+      inning:"BOT 5", inningNum:5, outs:1, count:"0-0", score:{us:4,them:4},
+      situation:"Fly ball to center, caught. The runner on third left early \u2014 before the catch \u2014 and scored.",
+      prompt:"How does the defense take the run off the board?",
+      opts:["Nothing can be done once he scores","Appeal: throw to third base and the umpire calls him out for leaving early","Tag the plate","Throw to the pitcher and ask the ump"],
+      answer:1,
+      ex:"A runner must retouch his base until the ball is first touched by a fielder. If he leaves early, the defense appeals by tagging the base he left (third) before the next pitch; the umpire then calls him out and the run comes off the board.",
+      pitch:"fly",
+      anim:[{o:"ball",f:"CF",t:"third"},{o:"run",f:"third",t:"home"}]
+    },
+    {
+      level:"pro", cat:"Rule Situations", title:"Does the Run Count?",
+      runners:["first","third"], highlight:"SS", you:"SS",
+      inning:"TOP 9", inningNum:9, outs:2, count:"0-0", score:{us:5,them:5},
+      situation:"Tie game, two outs, runners on first and third. Ground ball to short \u2014 he flips to second for the force as the runner on third crosses the plate.",
+      prompt:"Does the run count?",
+      opts:["Yes, he crossed before the force","No \u2014 a run never counts when the third out is a force out","Only if the throw beats the runner","Yes, the two-out rule scores it"],
+      answer:1,
+      ex:"No run can score on a play whose third out is a force out, even if the runner crosses the plate first. The force at second ends the inning and the run is wiped. (It would count if the third out were a tag, or at first on the batter-runner \u2014 a timing play.)",
+      pitch:"ground",
+      anim:[{o:"ball",f:"SS",t:"second"},{o:"run",f:"third",t:"home"},{o:"run",f:"first",t:"second"}]
+    },
+
+    /* ----------------- SITUATIONAL STRATEGY (7) ----------------- */
+    {
+      level:"tball", cat:"Situational Strategy", title:"Where's the Easy Out?",
+      runners:[], highlight:"SS", you:"SS",
+      inning:"TOP 1", inningNum:1, outs:0, count:"0-0", score:{us:0,them:0},
+      situation:"Nobody on, nobody out. Ground ball right to the shortstop.",
+      prompt:"Where do you throw?",
+      opts:["Home plate","First base for the sure out","Second base","Third base"],
+      answer:1,
+      ex:"With nobody on there's only one play: field it cleanly and throw to first. Take the sure out every time \u2014 don't invent a fancier play.",
+      anim:[{o:"ball",f:"SS",t:"first"}]
+    },
+    {
+      level:"youth", cat:"Situational Strategy", title:"Count Behind 3-1",
+      runners:["first"], highlight:"P", you:"C",
+      inning:"BOT 4", inningNum:4, outs:1, count:"3-1", score:{us:2,them:3},
+      situation:"3-1 count, runner on first. The hitter is sitting dead-red for a fastball.",
+      prompt:"What do you call?",
+      opts:["Your pitcher's best strike pitch, changing his eye level or speed if you can","Groove a fastball down the middle","Waste a pitch in the dirt","Pitch out"],
+      answer:0,
+      ex:"Behind in the count you must throw a strike, but you don't have to give him the pitch he's hunting. Call the pitch your pitcher commands best and change speed or eye level to beat the fastball timing. Don't groove it.",
+      pitch:"take",
+      anim:[{o:"ball",f:"mound",t:"home"}]
+    },
+    {
+      level:"hs", cat:"Situational Strategy", title:"Intentional Walk to Set Up the Force",
+      runners:["second"], highlight:"P", you:"C",
+      inning:"BOT 8", inningNum:8, outs:2, count:"0-0", score:{us:3,them:2},
+      situation:"You lead 3\u20132 in the 8th, two outs, runner on second, first base open. Their best hitter is up; a weak hitter is on deck.",
+      prompt:"What's the percentage play?",
+      opts:["Pitch to the slugger with the lead on the line","Put him on first \u2014 the open base lets you set up a force and face the weaker hitter","Pitch out","Bring the infield in"],
+      answer:1,
+      ex:"With first base open and two outs, walking the dangerous hitter to get to a weaker one is a classic move: it creates a force at every base and raises your out probability, and the walk costs you little since the runner on second was already in scoring position.",
+      pitch:"take",
+      anim:[{o:"ball",f:"mound",t:"first"}]
+    },
+    {
+      level:"pro", cat:"Situational Strategy", title:"Defend the Squeeze",
+      runners:["third"], highlight:"C", you:"C",
+      inning:"BOT 7", inningNum:7, outs:0, count:"1-0", score:{us:1,them:2},
+      situation:"Down 2\u20131 in the 7th, runner on third, nobody out, and everything says squeeze bunt. You've read it's coming on this pitch.",
+      prompt:"Best way to defend the squeeze?",
+      opts:["Call a normal strike","Pitch out \u2014 a fastball up and off the plate so he can't bunt it and you can tag the runner","Throw to third","Walk the batter"],
+      answer:1,
+      ex:"If you're sure the squeeze is on, a pitchout up and out of the zone takes the bunt away \u2014 the batter can't reach it and you catch it standing to tag the runner breaking from third. Guess wrong and it's just a ball, so only call it when you're confident.",
+      pitch:"take",
+      anim:[{o:"ball",f:"mound",t:"home"},{o:"run",f:"third",t:"home"}]
+    },
+    {
+      level:"pro", cat:"Situational Strategy", title:"Big Lead \u2014 Don't Chase Runners",
+      runners:["first"], highlight:"C", you:"C",
+      inning:"TOP 9", inningNum:9, outs:1, count:"0-0", score:{us:8,them:4},
+      situation:"You lead 8\u20134 in the 9th, one out, runner on first with a careless lead. He is not the tying or winning run.",
+      prompt:"Do you try the back-pick to first?",
+      opts:["Yes \u2014 snap a throw behind him for the out","No \u2014 up four in the 9th, just get outs; a throwing error puts the tying run on deck","Throw to second","Fake to third"],
+      answer:1,
+      ex:"Up four in the 9th that runner doesn't matter \u2014 the only thing that can hurt you is giving away bases. Skip the risky back-pick; a wild throw starts a rally and drags the tying run closer. Record outs and go home.",
+      pitch:"take",
+      anim:[{o:"ball",f:"home",t:"first"}]
+    },
+    {
+      level:"hs", cat:"Situational Strategy", title:"Ahead 0-2, Expand",
+      runners:[], highlight:"P", you:"C",
+      inning:"TOP 6", inningNum:6, outs:2, count:"0-2", score:{us:5,them:1},
+      situation:"0-2 count, two outs, nobody on. The hitter's defensive now, just trying not to strike out.",
+      prompt:"What's the call?",
+      opts:["A strike down the middle","Expand off the plate \u2014 make him chase a pitch just off the zone","A pitchout","Intentional ball four"],
+      answer:1,
+      ex:"Ahead 0-2 you owe the hitter nothing in the zone. Expand just off the plate \u2014 a chase breaking ball or a high fastball \u2014 and waste nothing hittable. Make him get himself out.",
+      pitch:"take",
+      anim:[{o:"ball",f:"mound",t:"home"}]
+    },
+    {
+      level:"pro", cat:"Situational Strategy", title:"Hit the Cutoff",
+      runners:["first"], highlight:"RF", you:"RF",
+      inning:"BOT 5", inningNum:5, outs:1, count:"0-0", score:{us:3,them:3},
+      situation:"Tie game, base hit to right field, the runner from first is trying for third.",
+      prompt:"Where's the throw?",
+      opts:["Air-mail it to third on the fly","Hit the cutoff man, who reads the play and relays or lets it go","Throw behind the runner to first","Hold it and jog it in"],
+      answer:1,
+      ex:"Charge the ball and throw low through the cutoff, aiming ahead of the lead runner. The cutoff decides let-it-go to third, cut-and-relay, or run down a trail runner. A one-hop to the cutoff beats a long airmail every time.",
+      pitch:"line",
+      anim:[{o:"ball",f:"RF",t:"mound"},{o:"run",f:"first",t:"third"}]
+    }
+  ],
+
+  /* ================= FLASHCARDS (10) ================= */
+  CARDS: [
+    {cat:"Positioning", q:"When do middle infielders play double-play depth?", a:"Runner on first (or more) with fewer than two outs"},
+    {cat:"Positioning", q:"What is 'no-doubles' outfield depth, and when?", a:"Play deep and guard the lines to protect a late lead"},
+    {cat:"Positioning", q:"Runner on 3rd, 1 out, tie game late \u2014 where's the infield?", a:"In, to cut the run off at the plate"},
+    {cat:"Rules", q:"When can a batter run on an uncaught third strike?", a:"First base open, or with two outs"},
+    {cat:"Rules", q:"When does the infield-fly rule apply?", a:"Runners on 1st-2nd or loaded, under two outs, catchable fly"},
+    {cat:"Rules", q:"Does a run score if the third out is a force out?", a:"No \u2014 no run counts on a force-out third out"},
+    {cat:"Cutoffs", q:"Where does an outfielder throw to beat a runner?", a:"Low through the cutoff man, ahead of the lead runner"},
+    {cat:"Strategy", q:"Why intentionally walk a hitter with first base open?", a:"Set up a force at every base and face a weaker hitter"},
+    {cat:"Pitching", q:"On a ball to the right side, where does the pitcher go?", a:"Break to cover first base"},
+    {cat:"Strategy", q:"Up four in the 9th, runner leaning \u2014 try the back-pick?", a:"No \u2014 just get outs; don't risk a throw that extends the inning"}
+  ],
+
+  /* ================= QUIZ QUESTIONS (12) ================= */
+  QUIZ: [
+    {type:"mc", q:"Runner on 3rd, one out, tie game in the 9th \u2014 the infield should\u2026",
+     opts:["Play back for the out at first","Play in to cut the run at the plate","Turn two","Guard the lines"], answer:1,
+     ex:"One run is the game late in a tie \u2014 play in."},
+    {type:"mc", q:"Up one run in the 9th, nobody on \u2014 outfield depth?",
+     opts:["Shallow","No-doubles: deep, guarding the lines","Normal depth","Shade to center"], answer:1,
+     ex:"Keep the ball in the park; a single can't beat you."},
+    {type:"mc", q:"Up four in the 8th, runner on 3rd, one out, infield back. Grounder to short\u2026",
+     opts:["Throw home","Take the sure out at first, concede the run","Start a rundown","Throw to third"], answer:1,
+     ex:"Trade a meaningless run for an out when you're well ahead."},
+    {type:"mc", q:"The infield-fly rule requires\u2026",
+     opts:["Two outs","Fewer than two outs with runners on 1st-2nd or loaded","Bases empty","A line drive"], answer:1,
+     ex:"It protects runners from a cheap drop-and-double-play."},
+    {type:"mc", q:"No run can score when the third out is\u2026",
+     opts:["A strikeout","A force out","A fly out","A caught stealing"], answer:1,
+     ex:"A force-out third out wipes any run on the play."},
+    {type:"mc", q:"On a ball to the right side, the pitcher should\u2026",
+     opts:["Stay on the mound","Break to cover first base","Cover home","Back up second"], answer:1,
+     ex:"Sprint to first to take the feed."},
+    {type:"mc", q:"Priority on a shallow pop between SS and CF goes to\u2026",
+     opts:["The shortstop","The center fielder coming in","Whoever is closer","Nobody \u2014 let it drop"], answer:1,
+     ex:"The fielder moving in has priority and calls it."},
+    {type:"fill", q:"Walking a hitter with first base open sets up a ____ at every base.",
+     answer:["force","force out","forceout","force-out"], ex:"The open base lets you force runners."},
+    {type:"fill", q:"A batter may run on an uncaught third strike when first base is ____ (or with two outs).",
+     answer:["open","empty","unoccupied"], ex:"First base open, or two outs."},
+    {type:"fill", q:"Outfielders protecting a late lead play ____-doubles depth.",
+     answer:["no","no doubles","no-doubles"], ex:"Deep, guarding the lines."},
+    {type:"open", q:"Tie game, winning run on third, one out, and the runner on first steals second. What do you do, and why?",
+     model:"Concede second \u2014 don't throw through. A throw to second can let the winning run score if it gets away or the runner on third breaks. Hold the ball, check the runner back, and keep the game tied; an out there isn't worth the run.",
+     ex:"Concede the steal with the winning run on third."},
+    {type:"open", q:"Explain when to play the infield IN versus BACK with a runner on third and one out.",
+     model:"Play in when one run decides the game \u2014 tie or one-run games in the late innings \u2014 to cut the run at the plate, accepting more hits through a drawn-in infield. Play back when you can afford the run (up or down several, or early innings): take the sure out at first and concede the run.",
+     ex:"In to save a decisive run; back to take the out when the run doesn't hurt."}
+  ]
+};
+TRAIN.push(...CONTENT_V2.TRAIN);CARDS.push(...CONTENT_V2.CARDS);
+
+/* ===================== BUILDER PLAY TEMPLATES ===================== */
+/* applies(bases,outs)->bool ; build(bases,outs)->{title,situation,prompt,opts,answer,ex,anim} */
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+const leadBaseToThrow=(bases)=>{ // where is the lead FORCE on a bunt/grounder
+  const has=b=>bases.includes(b);
+  if(has("first")&&has("second")&&has("third"))return{base:"home",name:"home"};
+  if(has("first")&&has("second"))return{base:"third",name:"third"};
+  if(has("first"))return{base:"second",name:"second"};
+  return{base:"first",name:"first"};
+};
+const TEMPLATES=[
+ {id:"grounder",applies:()=>true,build:(b,o)=>{
+   const spot=rand(["SS","2B","3B"]);
+   if(b.includes("third")) return {title:"Play at the Plate?",
+     situation:`Ground ball to the ${spot}. Runner on third is going.`,
+     prompt:"As the catcher, what's your job?",
+     opts:["Back up first base","Stay home, give a target, catch & tag","Cover third","Charge the mound"],answer:1,
+     ex:"With a runner on third breaking home, stay home: give a target, catch the throw, sweep-tag with a lane.",
+     anim:[{o:"ball",f:spot,t:"home"},{o:"run",f:"third",t:"home"}]};
+   const force=leadBaseToThrow(b);
+   return {title:"Where Do You Go?",
+     situation:`Ground ball to the ${spot}. ${b.length?"Force in play.":"Bases empty."}`,
+     prompt:"As the catcher, what's your job on this grounder?",
+     opts:["Back up the throw to first","Stay home and guard the plate","Cover second base","Call time"],answer:0,
+     ex:`No runner is breaking home, so back up the throw to first in foul ground — a loose ball there saves a base.`,
+     anim:[{o:"ball",f:spot,t:force.base}]};
+ }},
+ {id:"leverage",applies:(b)=>b.includes("third"),build:(b,o)=>{
+   const concede=leverageConcede(),inn=buildSit.inning,lead=buildSit.lead||0,spot=rand(["SS","2B","3B"]);
+   const leadStr=lead>0?`up ${lead}`:lead<0?`down ${-lead}`:"tied";
+   return {title:"Throw Home or Take the Out?",
+     situation:`${inn}, you're ${leadStr}. Runner on third, ${o} out${o===1?"":"s"}. Ground ball to the ${spot}.`,
+     prompt:"What's the smart play?",
+     opts:["Throw home to stop the run","Take the sure out at first, concede the run","Start a rundown","Throw to third"],
+     answer:concede?1:0,
+     ex:concede
+       ? `${inn} and ${leadStr} — one run won't beat you, so take the sure out and concede. That's why the infield plays back here.`
+       : `${inn} and ${leadStr} — that run ties or wins it. Stop it at the plate with the infield in; the out isn't worth the run now.`,
+     anim:concede?[{o:"ball",f:spot,t:"first"},{o:"run",f:"third",t:"home"}]:[{o:"ball",f:spot,t:"home"},{o:"run",f:"third",t:"home"}]};
+ }},
+ {id:"dirt",applies:(b)=>b.length>0,build:(b,o)=>({title:"Ball in the Dirt",
+   situation:`Breaking ball bounces in front of the plate. Runner${b.length>1?"s":""} on base.`,
+   prompt:"What do you do?",
+   opts:["Block it — chest over the ball, keep it in front","Pick it barehanded","Let it go to the backstop","Jump clear"],answer:0,
+   ex:"Drop and block: chest over the ball, chin tucked, deaden it toward the plate so runners can't advance.",
+   anim:[{o:"ball",f:"mound",t:"dirt"},{o:"ball",f:"dirt",t:"home"}]})},
+ {id:"popup",applies:()=>true,build:()=>({title:"Pop-Up Behind",
+   situation:"Batter pops it straight back, high behind the plate.",
+   prompt:"How do you play it?",
+   opts:["Turn your back to the infield, clear the mask, settle under it","Drift back facing the mound","Call the pitcher off","Catch it one-handed"],answer:0,
+   ex:"Backspin drags it toward the infield. Turn your back to the infield, toss the mask clear of your path, two hands.",
+   anim:[{o:"ball",f:"home",t:"popup"},{o:"ball",f:"popup",t:"home"}]})},
+ {id:"bunt",applies:()=>true,build:(b,o)=>{
+   const force=leadBaseToThrow(b);
+   return {title:"The Bunt",
+     situation:`Batter squares and bunts it in front of the plate.`,
+     prompt:"Field it clean and set your feet — where's the throw?",
+     opts:[`Lead force at ${force.name} — call the base loud`,"Always throw to first","Throw home no matter what","Let it roll foul"],
+     answer:0,
+     ex:`With these runners the lead force is ${force.name}. If it's there and your feet are set, get the lead out and call it LOUD. If not, take the sure out at first.`,
+     anim:[{o:"ball",f:"home",t:"bunt"},{o:"ball",f:"bunt",t:force.base}]};
+ }},
+ {id:"steal",applies:(b)=>b.includes("first")&&!b.includes("second"),build:()=>({title:"Runner Stealing",
+   situation:"Runner on first breaks for second on the pitch.",
+   prompt:"Catcher's throw?",
+   opts:["Quick transfer, four-seam, low to the glove-side of second","Throw to third","Hold it","Pitch out and hold"],answer:0,
+   ex:"Tight transfer, four-seam grip, throw low to the glove-side of the bag so the tag comes down. ~2.0s pop time.",
+   anim:[{o:"ball",f:"home",t:"second"},{o:"run",f:"first",t:"second"}]})},
+ {id:"backpick",applies:(b,o)=>b.includes("first")&&o===2,build:()=>({title:"Back-Pick Chance",
+   situation:"Two outs, runner on first leaning with a careless lead.",
+   prompt:"Opportunity?",
+   opts:["Back-pick to first for the third out","Nothing, return to the pitcher","Throw to second","Fake to third"],answer:0,
+   ex:"Lazy lead = back-pick target. Snap throw to first (set up pre-pitch) can end the inning.",
+   anim:[{o:"ball",f:"home",t:"first"}]})},
+ {id:"tag3rd",applies:(b)=>b.includes("third"),build:()=>({title:"Squeeze / Contact Play",
+   situation:"Runner on third breaks on contact toward home.",
+   prompt:"How do you take the play?",
+   opts:["Set up in front, give a lane, catch then sweep-tag","Straddle & block the plate","Charge the runner","Throw to first"],answer:0,
+   ex:"Can't block the plate without the ball. In front, give a lane, catch, sweep-tag.",
+   anim:[{o:"ball",f:"mound",t:"home"},{o:"run",f:"third",t:"home"}]})},
+];
+
+/* ===================== STATE ===================== */
+const KEY="btp_v1";
+const defaultState=()=>({view:"learn",read:{},box:{},quizBest:null,xp:0,trainRight:0,level:"tball",position:"C",track:null});
+let S=load();
+function load(){try{const r=localStorage.getItem(KEY);return r?Object.assign(defaultState(),JSON.parse(r)):defaultState();}catch(e){return defaultState();}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}refreshBug();}
+
+/* ===================== NAV ===================== */
+const tabs=[...document.querySelectorAll('.tab')];
+function show(view){
+  S.view=view;save();
+  tabs.forEach(t=>t.setAttribute('aria-selected',t.dataset.view===view));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===view));
+  if(view==='cards')renderCard();
+  if(view==='plays')renderPlays();
+  if(view==='quiz')renderQuizSetup();
+  if(view==='progress')renderProgress();
+  if(view==='learn')renderLessonList();
+}
+tabs.forEach(t=>t.addEventListener('click',()=>show(t.dataset.view)));
+
+/* ===================== LEARN ===================== */
+const lessonList=document.getElementById('lessonList'),lessonDetail=document.getElementById('lessonDetail');
+function renderLessonList(){
+  lessonDetail.style.display='none';lessonList.style.display='block';
+  const _tr=CURRICULUM_V2?CURRICULUM_V2.tracks:null,_ak=activeTrackKey();
+  const _sel=_tr?('<div class="panel" style="padding-bottom:6px"><p class="lead" style="margin:0 0 6px">Your position track</p><div class="levelrow" id="trackRow">'+Object.keys(_tr).map(k=>`<button data-track="${k}" aria-pressed="${k===_ak}">${_tr[k].label}</button>`).join('')+'</div></div>'):'';
+  const _cur=_tr&&_tr[_ak],_lab=(_cur&&_cur.label)||'Catcher';
+  lessonList.innerHTML=_sel+'<div class="panel"><h2>'+_lab+' Curriculum</h2><p class="lead">Read a unit, then drill it in Cards &amp; Plays.</p></div>'+
+   activeLessons().map(L=>`<button class="lessonbtn" data-id="${L.id}"><span class="num">${L.n}</span><span class="ttl">${L.title}<span class="sub">${L.sub}</span></span><span class="chk">${S.read[L.id]?'\u2714':''}</span></button>`).join('');
+  lessonList.querySelectorAll('#trackRow button').forEach(b=>b.addEventListener('click',()=>{S.track=b.dataset.track;save();renderLessonList();}));
+  lessonList.querySelectorAll('.lessonbtn').forEach(b=>b.addEventListener('click',()=>openLesson(b.dataset.id)));
+}
+function openLesson(id){
+  const _AL=activeLessons();const L=_AL.find(x=>x.id===id);if(!L)return;
+  if(!S.read[id]){S.read[id]=true;S.xp+=15;}save();
+  lessonList.style.display='none';lessonDetail.style.display='block';
+  lessonDetail.innerHTML=`<button class="backbtn" id="lback">&#9664; All lessons</button>
+   <div class="panel"><h2>${L.n}. ${L.title}</h2><p class="lead">${L.sub}</p>
+   ${L.body.map(s=>`<h3>${s.h}</h3><p>${s.p}</p>`).join('')}
+   <h3>Key points</h3><ul class="kp">${L.kp.map(k=>`<li>${k}</li>`).join('')}</ul>
+   <div class="btnrow"><button class="btn" id="toCards">Drill cards</button><button class="btn sec" id="nextLesson">Next lesson &#9654;</button></div></div>`;
+  document.getElementById('lback').onclick=renderLessonList;
+  document.getElementById('toCards').onclick=()=>show('cards');
+  document.getElementById('nextLesson').onclick=()=>{const _AL=activeLessons();const i=_AL.findIndex(x=>x.id===id);openLesson(_AL[(i+1)%_AL.length].id);window.scrollTo(0,0);};
+  window.scrollTo(0,0);
+}
+
+/* ===================== FLASHCARDS ===================== */
+let deck=[],deckIdx=0,catFilter=null;
+const cats=[...new Set(CARDS.map(c=>c.cat))];
+function buildDeck(){deck=CARDS.map((c,i)=>({...c,i})).filter(c=>!catFilter||c.cat===catFilter);deck.sort((a,b)=>(S.box[a.i]||0)-(S.box[b.i]||0));deckIdx=0;}
+const fcard=document.getElementById('fcard'),rateRow=document.getElementById('rateRow');
+function renderCard(){
+  if(!deck.length)buildDeck();if(!deck.length)return;
+  if(deckIdx>=deck.length)deckIdx=0;
+  const c=deck[deckIdx];fcard.classList.remove('flipped');rateRow.style.display='none';
+  document.getElementById('fcCat').textContent=c.cat;document.getElementById('fcQ').textContent=c.q;document.getElementById('fcA').textContent=c.a;
+  const mastered=deck.filter(x=>(S.box[x.i]||0)>=4).length;
+  document.getElementById('deckInfo').textContent=`Card ${deckIdx+1} / ${deck.length}`;
+  document.getElementById('deckCat').textContent=(catFilter||'All')+` · ${mastered} mastered`;
+}
+function flip(){if(!deck[deckIdx])return;fcard.classList.toggle('flipped');rateRow.style.display=fcard.classList.contains('flipped')?'flex':'none';}
+fcard.addEventListener('click',flip);
+fcard.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}});
+document.querySelectorAll('[data-rate]').forEach(b=>b.addEventListener('click',()=>{
+  const c=deck[deckIdx];if(!c)return;const r=b.dataset.rate;let box=S.box[c.i]||0;
+  if(r==='again')box=1;else if(r==='good')box=Math.min(5,box+1);else box=Math.min(5,box+2);
+  if(box>=4&&(S.box[c.i]||0)<4)S.xp+=5;S.box[c.i]=box;save();
+  deckIdx++;if(deckIdx>=deck.length)buildDeck();renderCard();
+}));
+document.getElementById('cardFilter').addEventListener('click',function(){
+  const order=[null,...cats];catFilter=order[(order.indexOf(catFilter)+1)%order.length];
+  this.textContent=catFilter||'All topics';buildDeck();renderCard();
+});
+document.getElementById('cardReset').addEventListener('click',()=>{deck.forEach(c=>delete S.box[c.i]);save();buildDeck();renderCard();});
+
+/* ===================== FIELD GEOMETRY ===================== */
+const TW=360,TH=340;
+const CX=180,CY=196,DD=96;   // infield center + equal half-diagonal (true square)
+const POS={P:[180,206],C:[180,316],'1B':[252,182],'2B':[224,156],'3B':[108,182],SS:[136,156],LF:[108,120],CF:[180,92],RF:[252,120]};
+const BASE={first:[276,196],second:[180,100],third:[84,196],home:[180,292],mound:[180,196],popup:[180,244],dirt:[180,262],bunt:[180,268]};
+const td=document.getElementById('topdown'),tdx=td.getContext('2d');tdx.imageSmoothingEnabled=false;
+
+function drawDiamond(st){
+  tdx.clearRect(0,0,TW,TH);
+  tdx.fillStyle='#2f7d3a';tdx.fillRect(0,0,TW,TH);
+  for(let y=0;y<TH;y+=18){tdx.fillStyle=(y/18)%2?'#2a7134':'#327f3d';tdx.fillRect(0,y,TW,18);}
+  // outfield fence arc (centered on home, meets the foul lines)
+  tdx.strokeStyle='#e7a83a';tdx.lineWidth=4;tdx.beginPath();tdx.arc(BASE.home[0],BASE.home[1],206,Math.PI*1.25,Math.PI*1.75);tdx.stroke();
+  // foul lines (home through 1B / 3B out to the poles)
+  tdx.strokeStyle='#f4f1e6';tdx.lineWidth=3;tdx.beginPath();
+  tdx.moveTo(BASE.home[0],BASE.home[1]);tdx.lineTo(356,116);
+  tdx.moveTo(BASE.home[0],BASE.home[1]);tdx.lineTo(4,116);tdx.stroke();
+  // infield dirt — true square (home / first / second / third, equal diagonals)
+  tdx.fillStyle='#b5793e';tdx.beginPath();
+  tdx.moveTo(BASE.home[0],BASE.home[1]);tdx.lineTo(BASE.first[0],BASE.first[1]);
+  tdx.lineTo(BASE.second[0],BASE.second[1]);tdx.lineTo(BASE.third[0],BASE.third[1]);tdx.closePath();tdx.fill();
+  // infield grass — smaller concentric diamond inside the base paths
+  const gi=0.46,gx=p=>[CX+(p[0]-CX)*gi,CY+(p[1]-CY)*gi];
+  const gh=gx(BASE.home),gf=gx(BASE.first),gs=gx(BASE.second),g3=gx(BASE.third);
+  tdx.fillStyle='#327f3d';tdx.beginPath();
+  tdx.moveTo(gh[0],gh[1]);tdx.lineTo(gf[0],gf[1]);tdx.lineTo(gs[0],gs[1]);tdx.lineTo(g3[0],g3[1]);tdx.closePath();tdx.fill();
+  // home-plate dirt circle + pitcher's mound
+  tdx.fillStyle='#b5793e';tdx.beginPath();tdx.arc(BASE.home[0],BASE.home[1],20,0,7);tdx.fill();
+  tdx.fillStyle='#c98a4e';tdx.beginPath();tdx.arc(BASE.mound[0],BASE.mound[1],11,0,7);tdx.fill();
+  // bases
+  const basesq=(xy,home)=>{tdx.fillStyle='#cfc7b0';if(home){tdx.fillRect(xy[0]-5,xy[1]-5,10,10);}else{tdx.save();tdx.translate(xy[0],xy[1]);tdx.rotate(Math.PI/4);tdx.fillRect(-5,-5,10,10);tdx.restore();}};
+  basesq(BASE.first);basesq(BASE.second);basesq(BASE.third);basesq(BASE.home,true);
+  // fielders
+  for(const k in POS){const xy=POS[k];const hot=st.highlight===k;const you=st.you===k;
+    tdx.fillStyle='rgba(0,0,0,.30)';tdx.beginPath();tdx.ellipse(xy[0],xy[1]+9,8,3,0,0,7);tdx.fill();   // ground shadow
+    if(you){tdx.strokeStyle='#58e06a';tdx.lineWidth=3;tdx.beginPath();tdx.arc(xy[0],xy[1],16,0,7);tdx.stroke();}
+    if(hot){tdx.strokeStyle='#ffd23f';tdx.lineWidth=3;tdx.beginPath();tdx.arc(xy[0],xy[1],13,0,7);tdx.stroke();}
+    tdx.fillStyle='#0a0d07';tdx.beginPath();tdx.arc(xy[0],xy[1],9,0,7);tdx.fill();
+    tdx.fillStyle=hot?'#ffb01f':you?'#58e06a':'#35a7ff';tdx.beginPath();tdx.arc(xy[0],xy[1],7,0,7);tdx.fill();
+    tdx.fillStyle='rgba(255,255,255,.35)';tdx.beginPath();tdx.arc(xy[0]-2,xy[1]-2,2.4,0,7);tdx.fill();  // specular highlight
+    tdx.fillStyle='#eef';tdx.font='8px "Press Start 2P",monospace';tdx.textAlign='center';
+    tdx.fillStyle='rgba(0,0,0,.6)';tdx.fillText(k,xy[0]+1,xy[1]-12);                                    // label shadow
+    tdx.fillStyle='#eef';tdx.fillText(k,xy[0],xy[1]-13);
+    if(you){tdx.fillStyle='#58e06a';tdx.fillText('YOU',xy[0],xy[1]+21);}
+  }
+  // runners (white diamonds)
+  (st.runners||[]).forEach(b=>{const xy=BASE[b];if(!xy)return;tdx.fillStyle='rgba(0,0,0,.30)';tdx.beginPath();tdx.ellipse(xy[0],xy[1]+10,9,3,0,0,7);tdx.fill();tdx.save();tdx.translate(xy[0],xy[1]);tdx.rotate(Math.PI/4);tdx.fillStyle='#0a0d07';tdx.fillRect(-9,-9,18,18);tdx.fillStyle='#fff';tdx.fillRect(-6,-6,12,12);tdx.restore();});
+  // moving ball/runner
+  if(st.moving){const m=st.moving;tdx.fillStyle='#0a0d07';tdx.beginPath();tdx.arc(m.x,m.y,m.r+2,0,7);tdx.fill();tdx.fillStyle=m.color;tdx.beginPath();tdx.arc(m.x,m.y,m.r,0,7);tdx.fill();}
+  tdHUD(st);
+}
+function tdHUD(st){
+  // compact game-state scorebug in the empty upper-left (fielders sit lower, so nothing is covered)
+  tdx.fillStyle='rgba(8,10,6,.72)';tdx.fillRect(6,6,150,34);tdx.strokeStyle='#2c3a24';tdx.strokeRect(6,6,150,34);
+  tdx.font='9px "Press Start 2P",monospace';tdx.textBaseline='alphabetic';
+  tdx.textAlign='left';tdx.fillStyle='#ffd23f';tdx.fillText(st.inning||'TRAINING',12,20);
+  tdx.textAlign='right';tdx.fillStyle='#8fe39a';tdx.fillText('SC '+pvScoreStr(st),150,20);
+  tdx.textAlign='left';tdx.font='8px "Press Start 2P",monospace';tdx.fillStyle='#cfe3d6';tdx.fillText('OUT',12,33);
+  for(let i=0;i<2;i++){tdx.beginPath();tdx.arc(48+i*14,30,5,0,7);tdx.fillStyle=i<(st.outs||0)?'#ff5a4d':'#39492f';tdx.fill();}
+  tdx.font='9px "Press Start 2P",monospace';tdx.fillStyle='#ffd23f';tdx.textAlign='left';tdx.fillText('CT '+(st.count||'0-0'),84,33);
+}
+
+/* ===================== CATCHER POV ===================== */
+const pv=document.getElementById('pov'),pvx=pv.getContext('2d');pvx.imageSmoothingEnabled=false;
+const PW=360,PH=248;
+/* ===================== CATCHER POV (realistic, perspective) ===================== */
+let pvTok=0;                                   // cancellation token for animatePitch
+const HZ=78,VPx=180,VPy=78,PVW=360,PVH=248;    // horizon + vanishing point
+const PVP={home:[179,206],first:[252,150],second:[180,116],third:[108,150],mound:[180,150]};
+const YOUMAP={P:[180,150],'1B':[250,150],'2B':[210,138],SS:[150,138],'3B':[110,150],
+              LF:[72,102],CF:[180,94],RF:[288,102],C:[180,234]};
+const _rm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t*t*(3-2*t);
+function rr(x,y,w,h,c){pvx.fillStyle=c;pvx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));}
+function pvShadow(x,y,s){pvx.save();pvx.globalAlpha=0.3;pvx.fillStyle='#04120a';pvx.beginPath();pvx.ellipse(x,y+1,3.7*s,1.35*s,0,0,7);pvx.fill();pvx.restore();}
+function pvPerson(x,y,s,shirt,shirtD,pants,cap,skin,skinD){
+  skin=skin||'#e8b88a';skinD=skinD||'#cf9b6e';
+  pvShadow(x,y,s);
+  rr(x-2.9*s,y-6*s,2.3*s,6*s,pants); rr(x+0.6*s,y-6*s,2.3*s,6*s,pants);
+  rr(x-3.5*s,y-0.4*s,7*s,1.2*s,'#12120e');                    // planted shoes/baseline
+  rr(x-3.4*s,y-13*s,6.8*s,8*s,shirt);
+  rr(x+0.4*s,y-13*s,3*s,8*s,shirtD);
+  rr(x-4.3*s,y-12*s,1.3*s,6*s,shirt); rr(x+3*s,y-12*s,1.3*s,6*s,shirtD);
+  rr(x-2.5*s,y-18.5*s,5*s,5.2*s,skin);
+  rr(x+0.6*s,y-18.5*s,1.9*s,5.2*s,skinD);
+  rr(x-3*s,y-19.5*s,6*s,2.6*s,cap); rr(x-5*s,y-17.5*s,2.4*s,1.8*s,cap);
+}
+function pvFielder(x,y,s){pvPerson(x,y,s,'#2f6fd0','#224f98','#e9e9e9','#16356e');}
+function pvRunner(x,y,s){pvPerson(x,y,s,'#ece7d8','#c7c2b2','#d8d4c6','#cc3b30');} // away cream + red helmet
+function pvPitcher(x,y,s,windT){
+  pvShadow(x,y,s);
+  const lift=Math.sin(Math.min(windT,0.5)*Math.PI)*5*s;
+  rr(x-2.9*s,y-6*s,2.3*s,6*s,'#c9402f');
+  rr(x+0.6*s,y-6*s-lift,2.3*s,6*s,'#9c2a1e');
+  rr(x-3.5*s,y-0.4*s,7*s,1.2*s,'#12120e');
+  rr(x-3.4*s,y-13*s,6.8*s,8*s,'#c9402f'); rr(x+0.4*s,y-13*s,3*s,8*s,'#9c2a1e');
+  const arm=lerp(-1.4,0.9,ease(windT));
+  pvx.strokeStyle='#c9402f';pvx.lineWidth=2*s;pvx.lineCap='round';pvx.beginPath();
+  pvx.moveTo(x,y-11*s);pvx.lineTo(x+Math.cos(arm)*7*s,y-11*s+Math.sin(arm)*7*s);pvx.stroke();pvx.lineCap='butt';
+  rr(x-2.5*s,y-18.5*s,5*s,5.2*s,'#e8b88a');
+  rr(x-3*s,y-19.5*s,6*s,2.6*s,'#7a1f16');rr(x-5*s,y-17.5*s,2.4*s,1.8*s,'#7a1f16');
+}
+function pvBatter(x,y,s,swingT){
+  pvShadow(x,y,s*1.2);
+  const sw=ease(swingT), stride=sw*1.5*s, lean=sw*1.2*s;
+  // legs (navy), front foot strides toward pitcher on the swing
+  rr(x-3.2*s,y-6*s,2.5*s,6*s,'#20224a');
+  rr(x+0.9*s+stride,y-5.6*s,2.5*s,5.6*s,'#20224a');
+  // planted shoes baseline
+  rr(x-3.5*s,y-0.6*s,6.9*s+stride,1.5*s,'#101024');
+  // torso (home navy) leaning into the swing
+  rr(x-3.6*s+lean,y-13*s,7*s,8*s,'#27306b');
+  rr(x+0.5*s+lean,y-13*s,3*s,8*s,'#161f45');
+  rr(x-4.4*s+lean,y-12.4*s,1.5*s,6*s,'#27306b');            // rear arm
+  // head + helmet (earflap toward the catcher)
+  rr(x-2.5*s+lean,y-18.6*s,5*s,5.3*s,'#e8b88a');
+  rr(x-3*s+lean,y-19.8*s,6*s,2.8*s,'#161f45');
+  rr(x+2.3*s+lean,y-17.4*s,1.7*s,3.2*s,'#161f45');
+  // hands + bat: cocked over the shoulder, then through the zone
+  const hx=x+2.4*s+lean, hy=y-12.8*s, ang=lerp(-2.45,0.5,sw), L=15.5*s;
+  pvx.strokeStyle='#caa15a';pvx.lineWidth=2.5*s;pvx.lineCap='round';
+  pvx.beginPath();pvx.moveTo(hx,hy);pvx.lineTo(hx+Math.cos(ang)*L,hy+Math.sin(ang)*L);pvx.stroke();pvx.lineCap='butt';
+  pvx.fillStyle='#7a561f';pvx.beginPath();pvx.arc(hx,hy,1.7*s,0,7);pvx.fill();
+}
+function pvField(){
+  const g=pvx.createLinearGradient(0,0,0,HZ);g.addColorStop(0,'#0a1230');g.addColorStop(1,'#1a2d4a');
+  pvx.fillStyle=g;pvx.fillRect(0,0,PVW,HZ);
+  for(let x=18;x<PVW;x+=58){rr(x,44,12,5,'#fff6c0');rr(x+1,49,10,2,'#8a7f4a');}
+  rr(0,58,PVW,20,'#101826');
+  for(let x=4;x<PVW;x+=5)for(let y=60;y<76;y+=4)rr(x+(y%8?0:2),y,2,2,['#2a3550','#39455f','#223049'][(x+y)%3]);
+  rr(0,HZ,PVW,15,'#13351d'); rr(0,HZ,PVW,2,'#e7c23a');
+  for(let i=0;i<14;i++){
+    const bw=640/14,x0=-140+i*bw,x1=x0+bw;
+    pvx.fillStyle=i%2?'#2b7336':'#327f3d';
+    pvx.beginPath();pvx.moveTo(VPx,VPy+15);pvx.lineTo(x0,PVH);pvx.lineTo(x1,PVH);pvx.closePath();pvx.fill();
+  }
+  const H=PVP.home,F=PVP.first,S=PVP.second,T=PVP.third;
+  pvx.fillStyle='#b5793e';pvx.beginPath();pvx.moveTo(H[0],H[1]+6);pvx.lineTo(F[0]+10,F[1]);
+  pvx.lineTo(S[0],S[1]-10);pvx.lineTo(T[0]-10,T[1]);pvx.closePath();pvx.fill();
+  pvx.fillStyle='#c98a4e';pvx.beginPath();pvx.ellipse(H[0],H[1]+8,30,12,0,0,7);pvx.fill();
+  pvx.beginPath();pvx.ellipse(PVP.mound[0],PVP.mound[1]+2,16,6,0,0,7);pvx.fill();
+  pvx.strokeStyle='#f4f1e6';pvx.lineWidth=2;pvx.beginPath();
+  pvx.moveTo(H[0],H[1]);pvx.lineTo(26,HZ+16);pvx.moveTo(H[0],H[1]);pvx.lineTo(334,HZ+16);pvx.stroke();
+  pvx.strokeStyle='rgba(244,241,230,.5)';pvx.lineWidth=1;pvx.strokeRect(128,196,30,22);pvx.strokeRect(202,196,30,22);
+  [F,S,T].forEach(b=>{const s=b[1]<130?5:7;pvx.save();pvx.translate(b[0],b[1]);pvx.rotate(Math.PI/4);rr(-s/2,-s/2,s,s,'#fff');pvx.restore();});
+  pvx.fillStyle='#f4f1e6';pvx.beginPath();
+  pvx.moveTo(H[0],H[1]+7);pvx.lineTo(H[0]+8,H[1]+1);pvx.lineTo(H[0]+8,H[1]-4);
+  pvx.lineTo(H[0]-8,H[1]-4);pvx.lineTo(H[0]-8,H[1]+1);pvx.closePath();pvx.fill();
+}
+function pvMitt(){
+  const mx=182,my=231;
+  // catcher's shoulders — subtle silhouette framing the bottom, behind the mitt
+  pvx.fillStyle='#18213f';
+  pvx.beginPath();pvx.moveTo(98,PVH);pvx.quadraticCurveTo(mx,222,266,PVH);pvx.closePath();pvx.fill();
+  // glove: outer edge, body, thumb lobe, pocket
+  pvx.fillStyle='#2f1d0c';pvx.beginPath();pvx.ellipse(mx,my,30,26,0,0,7);pvx.fill();
+  pvx.fillStyle='#5a3a18';pvx.beginPath();pvx.ellipse(mx,my,25,21,0,0,7);pvx.fill();
+  pvx.fillStyle='#4e3214';pvx.beginPath();pvx.ellipse(mx-20,my+2,9,13,-0.25,0,7);pvx.fill();   // thumb
+  pvx.fillStyle='#241607';pvx.beginPath();pvx.ellipse(mx+3,my+1,12,11,0,0,7);pvx.fill();        // pocket
+  // webbing between thumb and fingers
+  pvx.fillStyle='#6b4a22';pvx.beginPath();pvx.moveTo(mx-13,my-15);pvx.lineTo(mx-3,my-5);pvx.lineTo(mx-15,my+1);pvx.closePath();pvx.fill();
+  // finger ridges + lacing
+  pvx.strokeStyle='#2f1d0c';pvx.lineWidth=1.6;
+  for(let i=-2;i<=2;i++){pvx.beginPath();pvx.moveTo(mx+i*6,my-22);pvx.lineTo(mx+i*6,my-13);pvx.stroke();}
+  pvx.strokeStyle='#8a5a2a';pvx.lineWidth=1.4;pvx.beginPath();pvx.arc(mx,my,25,Math.PI*1.12,Math.PI*1.88);pvx.stroke();
+}
+function pvBall(m){
+  pvx.fillStyle='#0a0d07';pvx.beginPath();pvx.arc(m.x,m.y,m.r+1,0,7);pvx.fill();
+  pvx.fillStyle='#fff';pvx.beginPath();pvx.arc(m.x,m.y,m.r,0,7);pvx.fill();
+  if(m.r>3){pvx.strokeStyle='#d33';pvx.lineWidth=1;pvx.beginPath();pvx.arc(m.x-1,m.y,m.r,2.4,3.9);pvx.stroke();}
+}
+function pvScoreStr(st){let s='– –';if(st&&st.score){if(typeof st.score==='string')s=st.score;else if(st.score.us!=null&&st.score.them!=null)s=st.score.us+'-'+st.score.them;}return s;}
+function pvHUD(st){
+  rr(6,6,150,50,'rgba(8,10,6,.8)');pvx.strokeStyle='#2c3a24';pvx.strokeRect(6,6,150,50);
+  pvx.font='9px "Press Start 2P",monospace';pvx.textBaseline='alphabetic';
+  pvx.textAlign='left';pvx.fillStyle='#ffd23f';pvx.fillText(st.inning||'TRAINING',12,21);
+  pvx.textAlign='right';pvx.fillStyle='#8fe39a';pvx.fillText('SC '+pvScoreStr(st),150,21);
+  pvx.textAlign='left';pvx.fillStyle='#ffd23f';pvx.fillText('CT '+(st.count||'0-0'),12,40);
+  pvx.font='8px "Press Start 2P",monospace';pvx.fillStyle='#cfe3d6';pvx.fillText('OUT',86,41);
+  for(let i=0;i<2;i++){pvx.beginPath();pvx.arc(120+i*15,37,5,0,7);pvx.fillStyle=i<(st.outs||0)?'#ff5a4d':'#39492f';pvx.fill();pvx.lineWidth=1;pvx.strokeStyle='#0a0d07';pvx.stroke();}
+  const mb={second:[320,30],first:[330,40],third:[310,40]};
+  for(const b in mb){const p=mb[b];pvx.save();pvx.translate(p[0],p[1]);pvx.rotate(Math.PI/4);
+    rr(-4,-4,8,8,(st.runners||[]).includes(b)?'#ffd23f':'#2c3a24');pvx.restore();}
+}
+function drawPOV(st){
+  st=st||{};pvx.imageSmoothingEnabled=false;pvx.clearRect(0,0,PVW,PVH);
+  pvField();
+  [[72,104],[180,96],[288,104]].forEach(p=>pvFielder(p[0],p[1],0.7));     // outfield: smallest (depth)
+  pvFielder(150,138,1.0);pvFielder(210,138,1.0);pvFielder(110,150,1.15);pvFielder(250,150,1.15);
+  (st.runners||[]).forEach(b=>{const base={first:[258,150],second:[186,116],third:[102,150]}[b];if(!base)return;
+    const off=b==='first'?[-9,-2]:b==='second'?[-7,4]:[9,5];                // lead off the bag
+    pvRunner(base[0]+off[0],base[1]+off[1],b==='second'?0.9:1.12);});
+  pvPitcher(180,150,1.25,st.windT||0);
+  if(st.you&&YOUMAP[st.you]){const p=YOUMAP[st.you];pvx.strokeStyle='#58e06a';pvx.lineWidth=2;
+    pvx.beginPath();pvx.ellipse(p[0],p[1]+2,10,4,0,0,7);pvx.stroke();}
+  pvBatter(142,214,2.15,st.swingT||0);
+  if(st.moving&&st.moving.y<236)pvBall(st.moving);
+  pvMitt();
+  if(st.moving&&st.moving.y>=236)pvBall(st.moving);
+  pvHUD(st);
+}
+/* --- pitch / swing animation; outcome: take|swing-miss|ground|fly|line --- */
+function animatePitch(state, outcome, onDone){
+  const my=++pvTok;
+  if(_rm()){drawPOV(Object.assign({},state,{moving:null,swingT:outcome==='take'?0:1,windT:1}));onDone&&onDone();return;}
+  const rel=[176,148], plate=[179,201], T_WIND=480,T_PITCH=380,T_POST=540,TOT=T_WIND+T_PITCH+T_POST;
+  const targets={ground:[250,150],line:[302,104],fly:[180,88]}, swing=outcome!=='take', t0=performance.now();
+  function frame(now){
+    if(my!==pvTok)return;
+    const e=now-t0; let windT=0,swingT=0,moving=null;
+    if(e<T_WIND){ windT=ease(e/T_WIND); }
+    else if(e<T_WIND+T_PITCH){ windT=1; const p=(e-T_WIND)/T_PITCH;
+      moving={x:lerp(rel[0],plate[0],p),y:lerp(rel[1],plate[1],p),r:2+4*p};
+      if(swing){const s=(p-0.45)/0.55; swingT=s>0?ease(Math.min(1,s)):0;}
+    } else { windT=1; const p=Math.min(1,(e-T_WIND-T_PITCH)/T_POST); if(swing)swingT=1;
+      if(outcome==='take'||outcome==='swing-miss'){ moving={x:lerp(plate[0],179,p),y:lerp(plate[1],223,p),r:6-0.5*p}; if(outcome==='swing-miss')swingT=ease(p);}
+      else { const tg=targets[outcome]||targets.ground; let y=lerp(plate[1],tg[1],p);
+        if(outcome==='fly') y-=72*Math.sin(p*Math.PI); else if(outcome==='line') y-=12*Math.sin(p*Math.PI);
+        moving={x:lerp(plate[0],tg[0],p),y,r:Math.max(2,6-4*p)}; }
+    }
+    drawPOV(Object.assign({},state,{moving,swingT,windT}));
+    if(e<TOT)requestAnimationFrame(frame); else onDone&&onDone();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ===================== PLAYS CONTROLLER ===================== */
+let playMode='train',canvasView='top',curScen=null,answered=false,trainList=[],trainIdx=0,trainScore=0;
+let buildSit={inning:"TOP 1",outs:0,count:"0-0",bases:[],lead:0};
+const inningList=[];for(let i=1;i<=9;i++){inningList.push(["TOP "+i,"T"+i]);inningList.push(["BOT "+i,"B"+i]);}
+
+function renderPlays(){
+  document.querySelectorAll('.modebar button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===playMode));
+  document.getElementById('buildSetup').style.display=playMode==='build'?'block':'none';
+  document.getElementById('levelRow').style.display=playMode==='train'?'flex':'none';
+  if(playMode==='train'){buildLevelRow();loadTrainLevel();}
+  else{buildInningRow();buildLeadRow();buildPosRow();document.getElementById('playPanel').style.display='none';} // hide play panel until dealt
+}
+document.querySelectorAll('.modebar button').forEach(b=>b.addEventListener('click',()=>{playMode=b.dataset.mode;renderPlays();}));
+
+/* canvas view toggle */
+document.querySelectorAll('#canvasTabs button').forEach(b=>b.addEventListener('click',()=>{
+  canvasView=b.dataset.c;document.querySelectorAll('#canvasTabs button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===canvasView));
+  td.classList.toggle('hidden',canvasView!=='top');pv.classList.toggle('hidden',canvasView!=='pov');
+  redrawScene();
+}));
+function redrawScene(){ if(!curScen)return; drawScene(sceneState({runners:curScen.runners})); }
+
+/* ---- TRAINING ---- */
+function buildLevelRow(){
+  const row=document.getElementById('levelRow');
+  row.innerHTML=LEVELS.map(([k,n])=>`<button data-level="${k}" aria-pressed="${S.level===k}">${n}</button>`).join('');
+  row.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.level=b.dataset.level;save();buildLevelRow();loadTrainLevel();}));
+}
+function loadTrainLevel(){
+  trainList=TRAIN.filter(t=>t.level===S.level);if(!trainList.length)trainList=TRAIN.slice();
+  trainIdx=0;trainScore=0;document.getElementById('playPanel').style.display='block';renderScenario(trainList[0]);
+}
+function renderScenario(sc){
+  curScen={...sc,inning:sc.inning||"",outs:sc.outs||0,count:sc.count||""};answered=false;
+  document.getElementById('sbLevel').textContent=playMode==='train'?(LEVELS.find(l=>l[0]===S.level)||['','?'])[1]:('YOU '+S.position);
+  document.getElementById('sbScore').textContent=playMode==='train'?trainScore:S.trainRight;
+  const total=playMode==='train'?trainList.length:'∞';
+  document.getElementById('sbProg').textContent=playMode==='train'?`${trainIdx+1}/${trainList.length}`:'live';
+  document.getElementById('sbBar').style.width=playMode==='train'?Math.round((trainIdx)/trainList.length*100)+'%':'100%';
+  document.getElementById('scTitle').textContent=sc.title||'';
+  document.getElementById('scSituation').textContent=sc.situation;
+  document.getElementById('scPrompt').textContent=sc.prompt;
+  const wrap=document.getElementById('scChoices');wrap.innerHTML='';
+  sc.opts.forEach((t,i)=>{
+    const b=document.createElement('button');b.className='choice';
+    b.innerHTML=`<span class="ab">${String.fromCharCode(65+i)}</span><span>${t}</span>`;
+    b.addEventListener('click',()=>answer(i,b,wrap,sc));wrap.appendChild(b);
+  });
+  document.getElementById('scFeedback').innerHTML='';
+  redrawScene();
+}
+function answer(i,btn,wrap,sc){
+  if(answered)return;answered=true;
+  [...wrap.children].forEach(c=>c.classList.add('lock'));
+  const correct=i===sc.answer;
+  wrap.children[sc.answer].classList.add('correct');
+  if(!correct)btn.classList.add('wrong');
+  if(correct){S.xp+=10;S.trainRight=(S.trainRight||0)+1;if(playMode==='train')trainScore++;save();}
+  document.getElementById('scFeedback').innerHTML=
+    `<div class="verdict ${correct?'ok':'no'}">${correct?'\u2714 RIGHT CALL':'\u2716 NOT THE PLAY'}</div><div class="explain">${sc.ex}</div>`;
+  playAnim(sc.anim,sc.runners);
+}
+document.getElementById('scNext').addEventListener('click',()=>{
+  if(playMode==='train'){trainIdx=(trainIdx+1)%trainList.length;renderScenario(trainList[trainIdx]);}
+  else dealPlay();
+  window.scrollTo(0,0);
+});
+document.getElementById('scReplay').addEventListener('click',()=>{if(curScen)playAnim(curScen.anim,curScen.runners);});
+
+/* ---- BUILDER ---- */
+function buildInningRow(){
+  const row=document.getElementById('setInning');
+  if(row.dataset.built)return;row.dataset.built=1;
+  row.innerHTML=inningList.map(([n,s])=>`<button data-inn="${n}" aria-pressed="${buildSit.inning===n}">${s}</button>`).join('');
+  row.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{buildSit.inning=b.dataset.inn;row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+}
+function buildLeadRow(){
+  const row=document.getElementById('setLead');if(!row||row.dataset.built)return;row.dataset.built=1;
+  const L=[[-2,"Down 2+"],[-1,"Down 1"],[0,"Tied"],[1,"Up 1"],[2,"Up 2+"]];
+  row.innerHTML=L.map(([v,s])=>`<button data-lead="${v}" aria-pressed="${(buildSit.lead||0)===v}">${s}</button>`).join('');
+  row.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{buildSit.lead=+b.dataset.lead;row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+}
+const inningNumOf=s=>{const m=/(\d+)/.exec(s||'');return m?+m[1]:1;};
+function leverageConcede(){const late=inningNumOf(buildSit.inning)>=7,d=buildSit.lead||0;if(!late)return true;if(d>=2||d<=-2)return true;return false;}
+document.querySelectorAll('#setOuts button').forEach(b=>b.addEventListener('click',()=>{buildSit.outs=+b.dataset.outs;document.querySelectorAll('#setOuts button').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+document.querySelectorAll('#setCount button').forEach(b=>b.addEventListener('click',()=>{buildSit.count=b.dataset.count;document.querySelectorAll('#setCount button').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+document.querySelectorAll('#setBases button').forEach(b=>b.addEventListener('click',()=>{
+  const base=b.dataset.base,on=b.getAttribute('aria-pressed')==='true';
+  b.setAttribute('aria-pressed',!on);
+  if(on)buildSit.bases=buildSit.bases.filter(x=>x!==base);else if(!buildSit.bases.includes(base))buildSit.bases.push(base);
+}));
+const POSNAME={C:"catcher",P:"pitcher","1B":"first baseman","2B":"second baseman","3B":"third baseman",SS:"shortstop",LF:"left fielder",CF:"center fielder",RF:"right fielder"};
+const BASENAME={first:"First base",second:"Second base",third:"Third base",home:"Home plate"};
+function posGroup(p){if(p==='C')return'C';if(p==='P')return'P';if(['LF','CF','RF'].includes(p))return'OF';return'INF';}
+function forceOptions(force){
+  const correct=BASENAME[force.base];let opts=[correct];
+  ["First base","Second base","Third base","Home plate"].forEach(o=>{if(!opts.includes(o))opts.push(o);});
+  opts=opts.slice(0,4);
+  for(let i=opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]];}
+  return{opts,answer:opts.indexOf(correct)};
+}
+const EXTRA={
+ INF:[
+  {applies:()=>true,build:(b,o,pos)=>{const force=leadBaseToThrow(b);const fo=forceOptions(force);
+    return{title:"Ground Ball to You",situation:`Sharp ground ball hit right to you at ${pos}.`,
+      prompt:`As the ${POSNAME[pos]}, where's the play?`,opts:fo.opts,answer:fo.answer,
+      ex:`Lead force is ${force.name}. Get the lead out — start the double play there if it's on; otherwise take the sure out.`,
+      anim:[{o:"ball",f:pos,t:force.base}]};}},
+  {applies:(b)=>b.length>0,build:(b,o,pos)=>({title:"Not Your Ball",
+     situation:`Ground ball hit to another infielder with a runner going.`,
+     prompt:`As the ${POSNAME[pos]}, what do you do?`,
+     opts:["Cover your bag to take the throw / be the relay","Charge toward home","Back up the dugout","Freeze and watch"],answer:0,
+     ex:"If the ball isn't yours, get to your base to take the force or act as the cutoff/relay. Never ball-watch.",
+     anim:[{o:"ball",f:rand(["SS","2B","3B"]),t:"first"}]})},
+  {applies:()=>true,build:(b,o,pos)=>({title:"Pop Fly to You",
+     situation:`High pop fly drifting to you at ${pos}.`,
+     prompt:"Best play?",opts:["Call it loud, camp under it, catch with two hands","Wait for someone else to call it","Catch it one-handed on the run","Let it drop for a force"],answer:0,
+     ex:"Call it early and LOUD to avoid a collision, get under it, two hands. Know the infield-fly rule with runners on.",
+     anim:[{o:"ball",f:pos,t:pos}]})},
+ ],
+ OF:[
+  {applies:(b)=>b.length>0,build:(b,o,pos)=>({title:"Base Hit to You",
+     situation:`Base hit into ${pos==='LF'?'left field':pos==='RF'?'right field':'center field'} with runners moving.`,
+     prompt:"Where's the throw?",opts:["Hit the cutoff man, throw ahead of the lead runner","Throw behind the lead runner","Hold it and jog in","Throw to first base"],answer:0,
+     ex:"Charge it, hit the cutoff, throw AHEAD of the lead runner. Never air-mail it or throw behind the lead.",
+     anim:[{o:"ball",f:pos,t:"mound"}]})},
+  {applies:(b)=>b.includes("third")||b.includes("second"),build:(b,o,pos)=>{const tgt=b.includes("third")?"home":"third";
+     return{title:"Fly Ball, Runner Tags",situation:`Fly ball to you at ${pos}; a runner is tagging up.`,
+     prompt:"How do you play it?",opts:["Catch moving toward your target, through the cutoff","Catch flat-footed","Let it drop to hold the runner","Throw to first"],answer:0,
+     ex:`Catch with momentum toward the infield and get rid of it fast through the cutoff toward ${tgt}.`,
+     anim:[{o:"ball",f:pos,t:tgt}]};}},
+  {applies:()=>true,build:(b,o,pos)=>({title:"Ball in the Gap",
+     situation:`Ball driven into the gap, rolling toward the wall.`,
+     prompt:"Priority?",opts:["Hit the cutoff, keep the double from becoming a triple","Throw it all the way home on the fly","Field it and run it in yourself","Dive at it no matter what"],answer:0,
+     ex:"Get to it, hit the cutoff, keep the lead runner off the extra base. One hop to the cutoff beats a long airmail.",
+     anim:[{o:"ball",f:pos,t:"mound"}]})},
+ ],
+ P:[
+  {applies:()=>true,build:(b,o)=>{const force=leadBaseToThrow(b);const fo=forceOptions(force);
+    return{title:"Comebacker",situation:"Ball hit sharply right back to you on the mound.",
+     prompt:"Where's the play?",opts:fo.opts,answer:fo.answer,
+     ex:`Field it, set your feet, take the lead force at ${force.name}. Quick and accurate — don't rush the feet.`,
+     anim:[{o:"ball",f:"P",t:force.base}]};}},
+  {applies:()=>true,build:()=>({title:"Cover First",situation:"Ground ball to the right side; the first baseman ranges off the bag.",
+     prompt:"As the pitcher, what do you do?",opts:["Break hard and cover first base","Stay on the mound","Cover home","Back up third"],answer:0,
+     ex:"On any ball to the right side, sprint to cover first — take the feed, find the bag.",
+     anim:[{o:"ball",f:"1B",t:"first"}]})},
+  {applies:(b)=>b.includes("third"),build:()=>({title:"Ball to the Backstop",
+     situation:"Pitch gets away from the catcher; the runner on third breaks for home.",
+     prompt:"Pitcher's job?",opts:["Sprint to cover home, take the throw and tag","Stay on the mound","Run to third","Back up first"],answer:0,
+     ex:"Pitcher covers home on a ball to the backstop — give a target, catch, tag.",
+     anim:[{o:"run",f:"third",t:"home"}]})},
+  {applies:(b)=>b.length>0,build:()=>({title:"Back Up the Play",
+     situation:"Throw coming to the plate from the outfield.",
+     prompt:"Where do you go?",opts:["Back up the plate behind the catcher","Cover second base","Charge the runner","Stay on the mound"],answer:0,
+     ex:"On throws home, the pitcher backs up the plate in case of an overthrow.",
+     anim:[{o:"ball",f:"CF",t:"home"}]})},
+ ],
+};
+function buildPosRow(){
+  const row=document.getElementById('setPos');
+  const order=["C","P","1B","2B","3B","SS","LF","CF","RF"];
+  row.innerHTML=order.map(p=>`<button data-pos="${p}" aria-pressed="${S.position===p}">${p}</button>`).join('');
+  row.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.position=b.dataset.pos;save();row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.pos===S.position));}));
+}
+document.getElementById('deal').addEventListener('click',dealPlay);
+function dealPlay(){
+  const b=buildSit.bases.slice(),o=buildSit.outs,grp=posGroup(S.position);
+  const set=grp==='C'?TEMPLATES:EXTRA[grp];
+  const pool=set.filter(t=>t.applies(b,o));
+  const tpl=rand(pool.length?pool:set);
+  const built=tpl.build(b,o,S.position);
+  built.runners=b;built.inning=buildSit.inning;built.outs=o;built.count=buildSit.count;built.you=S.position;built.score={us:2+(buildSit.lead||0),them:2};
+  document.getElementById('playPanel').style.display='block';
+  renderScenario(built);
+  document.getElementById('playPanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ---- animation (works for both canvases) ---- */
+let animTok=0;
+function sceneState(extra){return Object.assign({runners:[],highlight:curScen&&curScen.highlight,you:curScen&&curScen.you,inning:curScen&&curScen.inning,outs:curScen&&curScen.outs,count:curScen&&curScen.count,score:curScen&&curScen.score},extra||{});}
+function drawScene(st){ if(canvasView==='top')drawDiamond(st); else drawPOV(st); }
+function flashRing(to){const c=canvasView==='top'?tdx:pvx;c.strokeStyle='#ffd23f';c.lineWidth=3;c.beginPath();c.arc(to[0],to[1],13,0,7);c.stroke();}
+function scenarioOutcome(sc){
+  // Maps a scenario to the POV at-bat result that precedes the decision.
+  if(!sc)return 'take';
+  if(sc.pitch)return sc.pitch;                                 // explicit per-scenario override
+  const t=((sc.title||'')+' '+(sc.situation||'')).toLowerCase();
+  const a=(sc.anim&&sc.anim[0])||{};
+  if(/pop[- ]?up|pops it|fly ball|fly to|flies|popup/.test(t)||a.t==='popup')return 'fly';
+  if(/ground ball|grounder|bunts?|comeback|back to you|hit to you|hit right to you|roller/.test(t))return 'ground';
+  if(/single|line drive|base hit|in the gap|driven|laced|double/.test(t))return 'line';
+  if(/steal|stealing|back-?pick|tagging|takes? off|taken|wild|in the dirt|sign|frame|block/.test(t))return 'take';
+  if(/^(LF|CF|RF)$/.test(a.f||''))return 'line';              // first mover is an outfielder => a hit out there
+  if(/^(SS|1B|2B|3B|P)$/.test(a.f||''))return 'ground';       // first mover is an infielder => a grounder
+  return 'take';
+}
+function playAnim(steps,runners){
+  const live=(runners||[]).slice();
+  if(canvasView==='pov'){ animatePitch(sceneState({runners:live}),scenarioOutcome(curScen),()=>drawScene(sceneState({runners:live}))); return; }
+  if(!steps||matchMedia('(prefers-reduced-motion: reduce)').matches){drawScene(sceneState({runners:live}));return;}
+  const tok=++animTok;let si=0;
+  function run(){
+    if(tok!==animTok)return;
+    if(si>=steps.length){drawScene(sceneState({runners:live}));return;}
+    const s=steps[si];let from,to;
+    if(canvasView==='top'){from=POS[s.f]||BASE[s.f];to=POS[s.t]||BASE[s.t];}
+    else{from=povPoint(s.f);to=povPoint(s.t);}
+    if(!from||!to){si++;return run();}
+    const color=s.o==='ball'?'#f4f1e6':'#ff5a4d',r=s.o==='ball'?5:7,dur=s.o==='run'?840:560;
+    const t0=performance.now();
+    (function fr(now){
+      if(tok!==animTok)return;let k=Math.min(1,(now-t0)/dur);
+      const arc=(s.t==='popup')?-42*Math.sin(k*Math.PI):0;
+      const mv={x:from[0]+(to[0]-from[0])*k,y:from[1]+(to[1]-from[1])*k+arc,color,r};
+      const rn=s.o==='run'?live.filter(x=>x!==s.f):live;
+      drawScene(sceneState({runners:rn,moving:mv}));
+      if(k<1){requestAnimationFrame(fr);return;}
+      if(s.o==='run'){const idx=live.indexOf(s.f);if(idx>=0)live.splice(idx,1);drawScene(sceneState({runners:live}));si++;run();}
+      else{flashRing(to);setTimeout(()=>{if(tok===animTok){si++;run();}},240);}
+    })(t0);
+  }
+  run();
+}
+/* POV coordinate map for animation keys */
+function povPoint(k){
+  const m={home:[180,222],mound:[180,150],second:[180,138],first:[250,168],third:[110,168],popup:[180,70],dirt:[180,210],bunt:[180,206],
+    SS:[150,138],'2B':[205,138],'3B':[110,160],'1B':[250,160],CF:[180,96],LF:[120,96],RF:[240,96]};
+  return m[k];
+}
+
+/* ===================== QUIZ ===================== */
+const QUIZ_BANK=[
+ {type:"mc",q:"Elite catcher pop time to second?",opts:["~2.5s","~1.9s","~1.0s","~3.0s"],answer:1,ex:"~1.9s is elite; 2.0s very good."},
+ {type:"mc",q:"Why switch sign systems with a runner on 2nd?",opts:["Umpire request","He can see and relay the signs","Pitcher preference","League rule"],answer:1,ex:"A runner on second sees your fingers."},
+ {type:"mc",q:"A pop-up behind the plate drifts…",opts:["Toward the backstop","Straight down","Back toward the infield","Toward the dugout"],answer:2,ex:"Backspin carries it back toward the infield."},
+ {type:"mc",q:"At the plate on a throw home you should…",opts:["Block the plate without the ball","Catch, then sweep-tag","Dive at his legs","Wait behind the plate"],answer:1,ex:"Give a lane; catch first, then tag."},
+ {type:"mc",q:"Ahead 0-2, the call is to…",opts:["Groove a fastball","Expand off the plate","Throw down the middle","Walk him"],answer:1,ex:"Expand and make him chase."},
+ {type:"mc",q:"Blocking a ball in the dirt, your chin is…",opts:["Up, eyes on the runner","Tucked to the chest","Turned to the side","On the glove"],answer:1,ex:"Chin tuck protects you, chest over the ball."},
+ {type:"mc",q:"On a bunt, who calls the base to throw to?",opts:["The pitcher","The catcher","The first baseman","The dugout"],answer:1,ex:"The catcher sees the whole play."},
+ {type:"mc",q:"First input when calling a pitch?",opts:["The crowd","Your pitcher's best stuff today","The scoreboard","On-deck hitter"],answer:1,ex:"Lean on strengths before getting cute."},
+ {type:"fill",q:"Receive a borderline pitch moving ____ toward the middle.",answer:["in","inward","toward","toward the middle"],ex:"Catch it moving IN to present a strike."},
+ {type:"fill",q:"To steal the low strike, turn the glove thumb-____.",answer:["down"],ex:"Thumb-down catches the low pitch from underneath."},
+ {type:"fill",q:"The gap between the legs the glove must fill is the ____-hole.",answer:["five","5","five-hole","5-hole"],ex:"Fill the five-hole when you block."},
+ {type:"fill",q:"A snap throw behind a leading runner is a back-____.",answer:["pick","pickoff","pick off"],ex:"A back-pick catches aggressive leads."},
+ {type:"fill",q:"One finger traditionally signals a ____.",answer:["fastball","heater","fast ball"],ex:"One = fastball."},
+ {type:"open",q:"Name the three cutoff calls you make on a throw home.",model:"'Cut' (take it to stop a trail runner), 'cut and relay' to another base, or 'let it go' to the plate — then set up for the tag.",ex:"Cut / relay / let it go."},
+ {type:"open",q:"Walk through a pop-up straight back behind the plate.",model:"Turn your back to the infield, rip the mask and toss it clear, find the ball as it drifts back, settle under it, two hands.",ex:"Back to infield, clear mask, settle, two hands."},
+ {type:"open",q:"What do you reset in your head before every pitch?",model:"Outs, count, runners, score, batter and on-deck — then remind your fielders of the out count and the play.",ex:"Outs, count, runners, score, batter — then communicate."},
+];
+QUIZ_BANK.push(...CONTENT_V2.QUIZ);
+let qType='mixed',qLen=5,quiz=[],qIdx=0,qScore=0,qLog=[];
+document.querySelectorAll('#segType button').forEach(b=>b.addEventListener('click',()=>{qType=b.dataset.type;document.querySelectorAll('#segType button').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+document.querySelectorAll('#segLen button').forEach(b=>b.addEventListener('click',()=>{qLen=+b.dataset.len;document.querySelectorAll('#segLen button').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+function renderQuizSetup(){document.getElementById('quizSetup').style.display='block';document.getElementById('quizPlay').style.display='none';document.getElementById('quizDone').style.display='none';document.getElementById('quizBest').textContent=S.quizBest!=null?`Best: ${S.quizBest}%`:'No quiz played yet';}
+function startQuiz(){
+  let pool=QUIZ_BANK.filter(q=>qType==='mixed'||q.type===qType);
+  pool=pool.map(q=>({...q})).sort(()=>Math.random()-.5).slice(0,qLen);if(!pool.length)return;
+  quiz=pool;qIdx=0;qScore=0;qLog=[];
+  document.getElementById('quizSetup').style.display='none';document.getElementById('quizDone').style.display='none';document.getElementById('quizPlay').style.display='block';renderQ();
+}
+function renderQ(){
+  const q=quiz[qIdx];
+  document.getElementById('qProgress').textContent=`Q${qIdx+1} / ${quiz.length} · Score ${qScore}`;
+  document.getElementById('qTypeTag').textContent=({mc:'MULTIPLE CHOICE',fill:'FILL THE BLANK',open:'OPEN ANSWER'})[q.type];
+  document.getElementById('qText').textContent=q.q;
+  const body=document.getElementById('qBody');body.innerHTML='';delete body.dataset.done;
+  document.getElementById('qFeedback').innerHTML='';document.getElementById('qNext').disabled=true;
+  if(q.type==='mc'){
+    q.opts.map((t,i)=>({t,i})).sort(()=>Math.random()-.5).forEach(o=>{
+      const b=document.createElement('button');b.className='choice';b.innerHTML=`<span class="ab">${o.t?'':''}</span><span>${o.t}</span>`;
+      b.addEventListener('click',()=>{if(body.dataset.done)return;body.dataset.done=1;
+        const correct=o.i===q.answer;[...body.children].forEach(c=>c.classList.add('lock'));
+        [...body.children].forEach(c=>{if(c.textContent.trim()===q.opts[q.answer])c.classList.add('correct');});
+        if(!correct)b.classList.add('wrong');gradeDone(correct,q);});
+      body.appendChild(b);
+    });
+  }else if(q.type==='fill'){
+    const inp=document.createElement('input');inp.className='fill';inp.placeholder='type your answer…';inp.autocapitalize='none';
+    const chk=document.createElement('button');chk.className='btn';chk.style.marginTop='10px';chk.textContent='Check';
+    chk.addEventListener('click',()=>{if(body.dataset.done)return;body.dataset.done=1;inp.disabled=true;
+      const val=(inp.value||'').trim().toLowerCase();
+      const correct=q.answer.some(a=>val===a.toLowerCase()||(val.length>2&&a.toLowerCase().includes(val)));
+      gradeDone(correct,q);});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')chk.click();});
+    body.appendChild(inp);body.appendChild(chk);setTimeout(()=>inp.focus(),50);
+  }else{
+    const ta=document.createElement('textarea');ta.className='fill';ta.rows=3;ta.placeholder='answer in your own words, then reveal…';
+    const rev=document.createElement('button');rev.className='btn';rev.style.marginTop='10px';rev.textContent='Reveal model answer';
+    rev.addEventListener('click',()=>{if(body.dataset.done)return;body.dataset.done=1;ta.disabled=true;
+      document.getElementById('qFeedback').innerHTML=`<div class="explain"><b>Model answer:</b> ${q.model}</div><div class="verdict" style="color:var(--muted)">Grade yourself:</div>`;
+      const row=document.createElement('div');row.className='btnrow';
+      const yes=document.createElement('button');yes.className='btn';yes.textContent='Got it';
+      const no=document.createElement('button');no.className='btn sec';no.textContent='Missed it';
+      yes.onclick=()=>{selfGrade(true,q);row.remove();};no.onclick=()=>{selfGrade(false,q);row.remove();};
+      row.appendChild(yes);row.appendChild(no);document.getElementById('qFeedback').appendChild(row);});
+    body.appendChild(ta);body.appendChild(rev);
+  }
+}
+function gradeDone(correct,q){if(correct)qScore++;qLog.push({q:q.q,correct});
+  document.getElementById('qFeedback').innerHTML=`<div class="verdict ${correct?'ok':'no'}">${correct?'\u2714 CORRECT':'\u2716 INCORRECT'}</div><div class="explain">${q.ex||''}</div>`;
+  document.getElementById('qNext').disabled=false;}
+function selfGrade(correct,q){if(correct)qScore++;qLog.push({q:q.q,correct});
+  document.getElementById('qFeedback').insertAdjacentHTML('beforeend',`<div class="verdict ${correct?'ok':'no'}">${correct?'\u2714 Marked correct':'\u2716 Marked missed'}</div>`);
+  document.getElementById('qNext').disabled=false;}
+document.getElementById('qNext').addEventListener('click',()=>{qIdx++;if(qIdx>=quiz.length)finishQuiz();else renderQ();});
+function finishQuiz(){
+  document.getElementById('quizPlay').style.display='none';document.getElementById('quizDone').style.display='block';
+  const pct=Math.round(qScore/quiz.length*100);S.xp+=qScore*4;if(S.quizBest==null||pct>S.quizBest)S.quizBest=pct;save();
+  document.getElementById('qScore').textContent=`${qScore} / ${quiz.length} · ${pct}%`;
+  const grade=pct>=90?'ALL-STAR BACKSTOP':pct>=70?'EVERYDAY STARTER':pct>=50?'KEEP GRINDING':'BACK TO THE PEN';
+  const gE=document.getElementById('qGrade');gE.textContent=grade;gE.style.color=pct>=70?'var(--good)':pct>=50?'var(--amber2)':'var(--bad)';
+  document.getElementById('qReview').innerHTML='<h3 style="font-family:var(--px);font-size:11px;color:var(--line)">Review</h3>'+
+    qLog.map(l=>`<div class="explain" style="border-color:${l.correct?'#2c5a24':'#5a2420'}">${l.correct?'\u2714':'\u2716'} ${l.q}</div>`).join('');
+}
+document.getElementById('quizStart').addEventListener('click',startQuiz);
+document.getElementById('quizAgain').addEventListener('click',renderQuizSetup);
+
+/* ===================== STATS ===================== */
+function renderProgress(){
+  const readN=Object.keys(S.read).filter(k=>S.read[k]).length;
+  document.getElementById('stLessons').textContent=`${readN}/${allLessons().length}`;
+  const mastered=CARDS.filter((c,i)=>(S.box[i]||0)>=4).length;
+  document.getElementById('stCards').textContent=mastered;
+  document.getElementById('stQuiz').textContent=S.quizBest!=null?S.quizBest+'%':'—';
+  document.getElementById('stTrain').textContent=(S.trainRight||0)+' right';
+  document.getElementById('barLessons').style.width=Math.round(readN/allLessons().length*100)+'%';
+  document.getElementById('barCards').style.width=Math.round(mastered/CARDS.length*100)+'%';
+}
+document.getElementById('wipe').addEventListener('click',()=>{S=defaultState();save();catFilter=null;buildDeck();renderProgress();renderLessonList();});
+
+/* ===================== XP BUG + BOOT ===================== */
+function refreshBug(){document.getElementById('scorebug').textContent=`LVL ${Math.floor((S.xp||0)/100)+1} · XP ${S.xp||0}`;}
+function start(){buildDeck();refreshBug();show(S.view||'learn');}
+const HOT=self.claude&&self.claude.hot;
+if(HOT){
+  HOT.snapshot(()=>({S,playMode,buildSit,trainIdx,catFilter,qType,qLen}));
+  HOT.ready(d=>{if(d&&d.S)S=Object.assign(defaultState(),d.S);if(d){if(d.playMode)playMode=d.playMode;if(d.buildSit)buildSit=d.buildSit;if(typeof d.trainIdx==='number')trainIdx=d.trainIdx;if('catFilter'in d)catFilter=d.catFilter;if(d.qType)qType=d.qType;if(d.qLen)qLen=d.qLen;}start();});
+}else start();
+</script>
+</body>
+</html>
